@@ -25,14 +25,15 @@ Dev B enters plan mode first and asks the same question. Claude produces a 6-ste
 
 Same model, same task, same prompt. **The difference is plan mode.** You spend 2 minutes planning to save 3 hours untangling. Use it every time the answer might touch more than one file.
 
-So far, you've been talking to Claude in normal mode -- you say something, Claude does it. Press `Shift+Tab` to switch to plan mode. You will see the mode indicator
-change. In plan mode, Claude analyzes and plans without making changes. **Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions, but doesn't touch any files.** This is where you design before you build.
+Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
 
-Alternatively, type:
+- **You see `plan mode on`** (from manual mode, after two presses): stop there.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal in a fullscreen terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
 
-```
-/plan
-```
+Do not use `/plan` for this step. In a wide fullscreen terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+
+**Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.) This is where you design before you build.
 
 ### 2.2 Design the Architecture
 
@@ -63,35 +64,36 @@ Claude does not get defensive about its plans -- ask hard questions and it will 
 ### 2.3b Models Work Automatically for Now
 
 <!-- guide-only -->
-**Why this step:** Claude Code picks a model for you based on your subscription — for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
+**Why this step:** Claude Code picks a model for you based on your account type — for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
 <!-- /guide-only -->
 
-- **Pro / API users** default to Sonnet 4.6 — the balanced model that handles most coding tasks well.
-- **Max / Team Premium users** default to Opus 4.6 — the most capable model for complex reasoning.
+- Pro, Max, Team and API users start on Opus 5.6. The default changes when new models come out, so run `/model` to see which model you have.
 
-Either default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or speed up Opus with `/fast`.
+The default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or get faster responses with `/fast` on the models that support it (on a subscription, fast mode uses paid usage credits).
 
-**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: `context/models.txt`.
+**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: [Model configuration](https://code.claude.com/docs/en/model-config).
 
 ### 2.4 Exit Plan Mode and Execute
 
-Press `Shift+Tab` to return to normal mode. Now tell Claude to start building -- but scope it down. You do not want all five pages at once. Ask for just the foundation:
+When the plan is finished, Claude asks for your approval. Do not approve it yet: in this step you want only the foundation. Press `Esc` if the approval question is open. Then press `Shift+Tab` until you see `manual mode on`: in that mode Claude asks before each edit and command. In VS Code, click the mode name and choose **Manual**. If you never see it, type `/exit` and run `claude -c --permission-mode manual` in the same folder.
+
+Now tell Claude to start building -- but scope it down. You do not want all five pages at once. Ask for just the foundation:
 
 ```
-Let's start building from the plan. Create the shared navigation, footer, the home page with its hero section, and the CSS design system. Don't build the other pages yet -- just the home page and shared components.
+Let's start building from the plan in my project folder (workspace/canvas-site). Create the shared navigation, footer, the home page with its hero section, and the CSS design system. Don't build the other pages yet -- just the home page and shared components.
 ```
 
 Constraining scope is a key prompting skill -- it keeps Claude focused and prevents runaway file creation. Let Claude create the files, then open `index.html` in your browser to check it.
 
 **Try it now -- show Claude your site.** Open `index.html` in the browser, take a screenshot of the home page, and paste it into the Claude Code chat. On Windows use `Alt+V` to paste from clipboard, on macOS/Linux use `Ctrl+V`. You can also drag and drop a screenshot file directly into the chat. Tell Claude something like: "Here's what the home page looks like -- what do you think?" Claude can see the image and give you feedback on layout, colors, spacing, or anything that looks off. This is one of the most useful tricks for visual work -- showing is faster than describing.
 
-**STOP -- What you just did:** You went from plan mode to normal mode and gave Claude a focused, scoped instruction. Notice that you told Claude what to build *and* what NOT to build yet ("Do NOT build the other pages yet"). Constraining scope is a key prompting skill -- it keeps Claude focused and prevents runaway file creation. You also learned that you can share screenshots with Claude -- paste or drag them right into the chat so Claude can see what you see.
+**STOP -- What you just did:** You went from plan mode to manual mode and gave Claude a focused, scoped instruction. Notice that you told Claude what to build *and* what NOT to build yet ("Do NOT build the other pages yet"). Constraining scope is a key prompting skill -- it keeps Claude focused and prevents runaway file creation. You also learned that you can share screenshots with Claude -- paste or drag them right into the chat so Claude can see what you see.
 
 **Quick check before continuing:**
 - [ ] Your site plan covers all 5 pages (home, about, projects, blog, contact)
 - [ ] Claude created the shared nav, footer, home page, and CSS design system
 - [ ] You opened `index.html` in your browser and it renders correctly
-- [ ] You are back in normal mode (check the mode indicator)
+- [ ] You are back in manual mode (check the mode indicator)
 
 ### 2.4a Spotting hallucinations
 
@@ -105,22 +107,24 @@ This three-check loop is the habit to build now. Apply it on every Claude-writte
 
 ### 2.5 Create a Feature Branch
 
-**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core-pages` and switches you to it — you can see which branch you are on anytime with `! git branch`.
+**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core-pages` and switches you to it — you can see which branch you are on anytime with `! git -C workspace/canvas-site branch`.
 
 <!-- guide-only -->
 **Why this step:** Feature branches keep your experiments separate from working code. If something goes wrong, you can throw away the branch without affecting main. This is also how real teams work -- every feature gets its own branch.
 <!-- /guide-only -->
 
 ```
-! git checkout -b feature/core-pages
+! git -C workspace/canvas-site checkout -b feature/core-pages
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`.
 
 ### 2.6 Build the About Page
 
 Ask Claude to build your About page. Describe what sections you want -- a bio, your skills, your experience or education timeline. Tell Claude about yourself (or use placeholder content for now). Something like:
 
 ```
-Create the about page with my bio, a skills section grouped by category, and a timeline of my experience. Use the shared nav and footer and the CSS design system we already have.
+In my project folder (workspace/canvas-site), create the about page with my bio, a skills section grouped by category, and a timeline of my experience. Use the shared nav and footer and the CSS design system we already have.
 ```
 
 If the result does not match what you imagined, tell Claude what to change. This is a conversation, not a one-shot.
@@ -130,7 +134,7 @@ If the result does not match what you imagined, tell Claude what to change. This
 Now ask Claude for the projects page. Describe the layout you want -- a card grid with your projects (or placeholders). Tell Claude how you want the cards to look and how many columns at different screen sizes:
 
 ```
-Build a projects page with a responsive card grid. Each card should have a title, description, technology tags, and a link. Make it responsive -- one column on mobile, more on larger screens.
+In my project folder (workspace/canvas-site), build a projects page with a responsive card grid. Each card should have a title, description, technology tags, and a link. Make it responsive -- one column on mobile, more on larger screens.
 ```
 
 Open each page in your browser. Test the navigation links between pages.
@@ -146,7 +150,7 @@ Open each page in your browser. Test the navigation links between pages.
 Ask Claude to write a test script for your site. Try a prompt like this:
 
 ```
-Write a test script that validates my site. Check that all internal links point to existing files, every page has a title tag and meta description, the navigation is consistent across all pages, and images have alt text. Then run it.
+In my project folder (workspace/canvas-site), write a test script that validates my site. Check that all internal links point to existing files, every page has a title tag and meta description, the navigation is consistent across all pages, and images have alt text. Then run it.
 ```
 
 Watch Claude write the script, run it, and fix any failures. You do not need a fancy test framework -- a simple script that exits with an error if something is wrong is all you need.
@@ -166,12 +170,14 @@ Test your site by opening each page in the browser. Click through the navigation
 **If something goes wrong:** The most common issue on a first merge is a *conflict* — when Git cannot figure out how to combine changes. For this module, `main` has not moved since you branched, so conflicts are not expected. If you do see a conflict message, do not panic — ask Claude: "I got a merge conflict. Can you help me resolve it?" and Claude will walk you through it.
 
 ```
-! git status                # inspect what's about to be staged
-! git add <files or dirs you want to commit>   # name them explicitly
-! git commit -m "feat: home, about, and projects pages with CSS design system"
-! git checkout main
-! git merge feature/core-pages
+! git -C workspace/canvas-site status                # inspect what's about to be staged
+! git -C workspace/canvas-site add <files or dirs you want to commit>   # name them explicitly
+! git -C workspace/canvas-site commit -m "feat: home, about, and projects pages with CSS design system"
+! git -C workspace/canvas-site checkout main
+! git -C workspace/canvas-site merge feature/core-pages
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`. Give the names after `git add` as paths from the project folder.
 
 **Heads up:** `git add -A` is tempting, but it will stage `.env` files, IDE configs, and build artifacts you may not have meant to commit. Run `git status` first, then `git add` the specific paths you actually want. The first time someone commits a `.env` is a very bad day.
 
@@ -183,7 +189,7 @@ Two workflow tricks to try now:
 
 **`/branch`** — makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** — enters plan mode and immediately starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. Faster than pressing `Shift+Tab` then typing a prompt.
+**`/plan <description>`** — starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In a fullscreen terminal at least 110 columns wide it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
@@ -194,7 +200,7 @@ Two workflow tricks to try now:
 
 </details>
 
-> **STOP** -- Try `/plan add a contact form to the homepage` to test the quick-plan workflow.
+> **STOP** -- In manual mode, try `/plan add a contact form to the homepage`. Look at the mode indicator: did it change to `plan mode on`, or did a sidebar open? Do not approve any edits. If a sidebar opened, do not press `Enter` in the empty input box, because that carries out the plan. If the indicator says `plan mode on`, press `Esc` at the approval question and go back to manual mode as in step 2.4.
 
 ### 2.12 `--from-pr` across multiple PR providers (v2.1.119)
 
@@ -212,7 +218,7 @@ Before this, only `github.com` URLs and bare numbers resolved. If your team host
 
 ### Heads Up — What's Coming in Module 3
 
-Module 3 introduces **rule files** — small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by lines like `name: react` or `paths: ["*.py"]`.
+Module 3 introduces **rule files** — small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by a line like `paths: ["*.py"]`.
 
 That opening block is called **frontmatter** — metadata about the file, written in a format called **YAML**. Think of it like a form at the top of the document telling Claude Code how to use the file. One-sentence version: frontmatter lines are the file's settings, the body is its content. You will see much more of this starting in Module 3 and throughout skills, hooks, and agents.
 

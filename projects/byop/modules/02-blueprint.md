@@ -25,13 +25,15 @@ Dev B enters plan mode first and asks the same question. Claude produces a 6-ste
 
 Same model, same task, same prompt. **The difference is plan mode.** You spend 2 minutes planning to save 3 hours untangling. Use it every time the answer might touch more than one file.
 
-So far, you've been talking to Claude in normal mode -- you say something, Claude does it. Press `Shift+Tab` to switch to plan mode. You will see the mode indicator change. In plan mode, Claude analyzes and plans without making changes. **Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions, but doesn't touch any files.** This is where you design before you build.
+Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
 
-Alternatively, type:
+- **You see `plan mode on`** (from manual mode, after two presses): stop there.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal in a fullscreen terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
 
-```
-/plan
-```
+Do not use `/plan` for this step. In a wide fullscreen terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+
+**Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.) This is where you design before you build.
 
 ### 2.2 Design a Feature
 
@@ -40,7 +42,8 @@ Think about a feature you have been wanting to add to your project. Maybe it is 
 Now describe it to Claude in plan mode. Don't worry about getting the prompt perfect. Just explain what you want and let Claude ask clarifying questions:
 
 ```
-I want to add [describe your feature]. Help me plan the implementation --
+In my project at <your project path>, I want to add
+[describe your feature]. Help me plan the implementation --
 what files need to change, what new files should I create, what are the
 edge cases, and what is the best approach given our existing architecture?
 Don't write any code yet, just the plan.
@@ -67,22 +70,24 @@ Claude does not get defensive about its plans -- ask hard questions and it will 
 ### 2.3b Models Work Automatically for Now
 
 <!-- guide-only -->
-**Why this step:** Claude Code picks a model for you based on your subscription -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
+**Why this step:** Claude Code picks a model for you based on your account type -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
 <!-- /guide-only -->
 
-- **Pro / API users** default to Sonnet 4.6 -- the balanced model that handles most coding tasks well.
-- **Max / Team Premium users** default to Opus 4.6 -- the most capable model for complex reasoning.
+- Pro, Max, Team and API users start on Opus 5.6. The default changes when new models come out, so run `/model` to see which model you have.
 
-Either default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or speed up Opus with `/fast`.
+The default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or get faster responses with `/fast` on the models that support it (on a subscription, fast mode uses paid usage credits).
 
-**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: `context/models.txt`.
+**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: [Model configuration](https://code.claude.com/docs/en/model-config).
 
 ### 2.4 Exit Plan Mode and Execute
 
-Press `Shift+Tab` to return to normal mode. Now tell Claude to start building -- but scope it down. You do not want the entire feature at once. Pick the smallest piece that is independently useful:
+When the plan is finished, Claude asks for your approval. Do not approve it yet: in this step you want only the smallest useful piece. Press `Esc` if the approval question is open. Then press `Shift+Tab` until you see `manual mode on`: in that mode Claude asks before each edit and command. In VS Code, click the mode name and choose **Manual**. If you never see it, type `/exit` and run `claude -c --permission-mode manual` in the same folder.
+
+Now tell Claude to start building -- but scope it down. You do not want the entire feature at once. Pick the smallest piece that is independently useful:
 
 ```
-Let's start building from the plan. Implement just [the first piece --
+In my project at <your project path>, let's start building from
+the plan. Implement just [the first piece --
 e.g., the data model, the core function, the base component]. Don't build
 [the rest] yet -- just this foundation.
 ```
@@ -91,13 +96,13 @@ Constraining scope is a key prompting skill -- it keeps Claude focused and preve
 
 **Try it now -- show Claude the result.** If your project has a UI, open it in the browser, take a screenshot, and paste it into the Claude Code chat. On Windows use `Alt+V` to paste from clipboard, on macOS/Linux use `Ctrl+V`. You can also drag and drop a screenshot file directly into the chat. Tell Claude something like: "Here is what the result looks like -- what do you think?" If your project is backend or CLI-based, run the relevant commands and share the output with Claude.
 
-**STOP -- What you just did:** You went from plan mode to normal mode and gave Claude a focused, scoped instruction. Notice that you told Claude what to build *and* what NOT to build yet. Constraining scope is a key prompting skill -- it keeps Claude focused and prevents runaway changes. You also learned that you can share screenshots or command output with Claude for feedback.
+**STOP -- What you just did:** You went from plan mode to manual mode and gave Claude a focused, scoped instruction. Notice that you told Claude what to build *and* what NOT to build yet. Constraining scope is a key prompting skill -- it keeps Claude focused and prevents runaway changes. You also learned that you can share screenshots or command output with Claude for feedback.
 
 **Quick check before continuing:**
 - [ ] You have a plan that covers the full feature
 - [ ] Claude built the first scoped piece of the feature
 - [ ] You verified the changes work (browser, tests, or manual check)
-- [ ] You are back in normal mode (check the mode indicator)
+- [ ] You are back in manual mode (check the mode indicator)
 
 ### 2.4a Spotting hallucinations
 
@@ -111,22 +116,25 @@ This three-check loop is the habit to build now. Apply it on every Claude-writte
 
 ### 2.5 Create a Feature Branch
 
-**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/your-feature-name` and switches you to it -- you can see which branch you are on anytime with `! git branch`.
+**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/your-feature-name` and switches you to it -- you can see which branch you are on anytime with `! git -C "<your project path>" branch`.
 
 <!-- guide-only -->
 **Why this step:** Feature branches keep your experiments separate from working code. If something goes wrong, you can throw away the branch without affecting main. This is also how real teams work -- every feature gets its own branch.
 <!-- /guide-only -->
 
 ```
-! git checkout -b feature/your-feature-name
+! git -C "<your project path>" checkout -b feature/your-feature-name
 ```
+
+Replace `<your project path>` with the path of your project. If you started Claude inside the project folder, plain `git` works, for example `! git status`.
 
 ### 2.6 Build the Next Piece
 
 Ask Claude to build the next component from your plan. Be specific about what this piece should do and how it connects to what you already built:
 
 ```
-Now build [the next piece from the plan]. It should [describe how it
+In my project at <your project path>, now build
+[the next piece from the plan]. It should [describe how it
 connects to the first piece]. Follow the patterns we already use in
 this project.
 ```
@@ -138,7 +146,8 @@ If the result does not match what you imagined, tell Claude what to change. This
 Continue building the remaining parts of your feature, one piece at a time. Each prompt should reference the plan and connect to what already exists:
 
 ```
-Next, build [another piece]. It needs to [describe the behavior and
+In my project at <your project path>, next build
+[another piece]. It needs to [describe the behavior and
 how it integrates with what we have so far].
 ```
 
@@ -155,7 +164,8 @@ After each piece, verify it works. Test the integration between the pieces you h
 Ask Claude to write tests for the feature you just built. Reference your project's existing test patterns:
 
 ```
-Write tests for the feature we just built. Use [your test framework]
+In my project at <your project path>, write tests for the feature
+we just built. Use [your test framework]
 and follow the patterns in [your existing test directory]. Cover the
 happy path, edge cases, and error handling. Then run them.
 ```
@@ -163,7 +173,8 @@ happy path, edge cases, and error handling. Then run them.
 If your project has no tests yet, try:
 
 ```
-Set up a test framework for this project and write tests for the feature
+In my project at <your project path>, set up a test framework
+and write tests for the feature
 we just built. Pick a framework that fits our language and project
 structure. Then run the tests.
 ```
@@ -177,7 +188,8 @@ Watch Claude write the tests, run them, and fix any failures. The build-test-fix
 Test your feature manually. Run your application, exercise the new functionality, and look for anything that seems off. If you find issues -- bugs, unexpected behavior, integration problems -- tell Claude what you see and ask it to fix them.
 
 ```
-I found an issue: [describe what you observed]. The expected behavior
+In my project at <your project path>, I found an issue:
+[describe what you observed]. The expected behavior
 is [what should happen instead]. Fix it.
 ```
 
@@ -190,12 +202,14 @@ is [what should happen instead]. Fix it.
 **If something goes wrong:** The most common issue on a first merge is a *conflict* -- when Git cannot figure out how to combine changes. For this module, `main` has not moved since you branched, so conflicts are not expected. If you do see a conflict message, do not panic -- ask Claude: "I got a merge conflict. Can you help me resolve it?" and Claude will walk you through it.
 
 ```
-! git status                # inspect what's about to be staged
-! git add <files or dirs you want to commit>   # name them explicitly
-! git commit -m "feat: add [your feature description]"
-! git checkout main
-! git merge feature/your-feature-name
+! git -C "<your project path>" status                # inspect what's about to be staged
+! git -C "<your project path>" add <files or dirs you want to commit>   # name them explicitly
+! git -C "<your project path>" commit -m "feat: add [your feature description]"
+! git -C "<your project path>" checkout main
+! git -C "<your project path>" merge feature/your-feature-name
 ```
+
+Replace `<your project path>` with the path of your project. If you started Claude inside the project folder, plain `git` works, for example `! git status`. Give the names after `git add` as paths from the project folder.
 
 **Heads up:** `git add -A` is tempting, but it will stage `.env` files, IDE configs, and build artifacts you may not have meant to commit. Run `git status` first, then `git add` the specific paths you actually want. The first time someone commits a `.env` is a very bad day.
 
@@ -207,7 +221,7 @@ Two workflow tricks to try now:
 
 **`/branch`** -- makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** -- enters plan mode and immediately starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. Faster than pressing `Shift+Tab` then typing a prompt.
+**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In a fullscreen terminal at least 110 columns wide it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
@@ -218,7 +232,7 @@ Two workflow tricks to try now:
 
 </details>
 
-> **STOP** -- Try `/plan add a contact form to the homepage` to test the quick-plan workflow.
+> **STOP** -- In manual mode, try `/plan add a contact form to the homepage`. Look at the mode indicator: did it change to `plan mode on`, or did a sidebar open? Do not approve any edits. If a sidebar opened, do not press `Enter` in the empty input box, because that carries out the plan. If the indicator says `plan mode on`, press `Esc` at the approval question and go back to manual mode as in step 2.4.
 
 ### 2.12 `--from-pr` across multiple PR providers (v2.1.119)
 
@@ -236,7 +250,7 @@ Before this, only `github.com` URLs and bare numbers resolved. If your team host
 
 ### Heads Up -- What's Coming in Module 3
 
-Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by lines like `name: react` or `paths: ["*.py"]`.
+Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by a line like `paths: ["*.py"]`.
 
 That opening block is called **frontmatter** -- metadata about the file, written in a format called **YAML**. Think of it like a form at the top of the document telling Claude Code how to use the file. One-sentence version: frontmatter lines are the file's settings, the body is its content. You will see much more of this starting in Module 3 and throughout skills, hooks, and agents.
 
@@ -248,7 +262,7 @@ You just planned and built a real feature for your project. Plan mode helped you
 
 - [ ] Tried `/branch` and `/plan <description>` quick workflow
 - [ ] You used plan mode to design the feature before writing code
-- [ ] You chose an appropriate model for planning (Opus) and building (Sonnet)
+- [ ] You ran `/model` and know which model you have
 - [ ] The feature was built incrementally -- scoped pieces, not all at once
 - [ ] Each piece was verified before moving to the next
 - [ ] Automated tests exist and pass for the new feature
