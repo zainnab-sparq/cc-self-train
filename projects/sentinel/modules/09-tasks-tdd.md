@@ -17,6 +17,8 @@
 
 In this module you use the Tasks system for multi-step work and practice strict TDD.
 
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/settings.json` from that folder. Your program is in `workspace/sentinel/`, so the prompts name that path. If you started Claude inside the project folder, remove `workspace/sentinel/` from the paths.
+
 ### 9.1 Tasks System Overview
 
 <!-- guide-only -->
@@ -35,15 +37,33 @@ Key points: Tasks support dependency graphs (task B depends on task A). They are
 
 ### 9.2 Cross-Session Task Persistence
 
+In a normal terminal session, Claude has the Task tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier models. On newer models, turn them on with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Without it, Claude creates no tasks and `Ctrl+T` shows nothing.
+
+Set the variables before Claude Code starts. Type `/exit` to leave the running session. Then run this command in the same folder:
+
+```bash
+CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=sentinel-coverage claude --resume
+```
+
+In Windows PowerShell:
+
+```powershell
+$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"
+$env:CLAUDE_CODE_TASK_LIST_ID = "sentinel-coverage"
+claude --resume
+```
+
+`--resume` shows a list of your sessions. Select the one that you left, and the conversation continues. To start a new conversation, leave out `--resume`. In PowerShell, the variables stay set until you close the window. `CLAUDE_CODE_TASK_LIST_ID` gives the task list a name. You use that name again in 9.7.
+
 Ask Claude to create a task list for adding coverage tracking to Sentinel. Describe the feature at a high level and ask Claude to break it into dependent tasks. You might suggest roughly how many tasks and what the dependencies should be, or let Claude propose a breakdown and then discuss it.
 
 Try something like:
 
 ```
-I want to add coverage tracking to Sentinel. Break this into about 5 tasks with dependencies -- start with designing the data model, then building the parser, integrating with the engine, adding to reports, and historical trends with SQLite. Show me the dependency graph.
+I want to add coverage tracking to Sentinel in workspace/sentinel/. Use TaskCreate to break this into about 5 tasks with dependencies -- start with designing the data model, then building the parser, integrating with the engine, adding to reports, and historical trends with SQLite. Show me the dependency graph.
 ```
 
-Claude will use the Tasks system to create these. Press `Ctrl+T` to toggle the task list view in your terminal.
+Claude will use the Tasks system to create these. Press `Ctrl+T` to toggle the task list view in your terminal. It shows up to five tasks at a time.
 
 **STOP -- What you just did:** You created a dependency graph, not a flat to-do list. Task 2 (implement parser) cannot start until Task 1 (design data model) is done, because the parser needs to know what structures to produce. Task 5 depends on both Tasks 3 and 4. Claude enforces these dependencies -- it will not start a blocked task. This prevents the common mistake of building on top of unfinished foundations.
 
@@ -67,12 +87,20 @@ Claude will update the task status and begin working. When it finishes, the task
 **Why this step:** Test-driven development (TDD) is the most disciplined way to build reliable code with Claude. By writing the test first, you give Claude a concrete, unambiguous specification. Claude does not have to guess what "correct" means -- the test defines it. The red-green-refactor cycle (fail, pass, clean up) produces code that is tested by definition.
 <!-- /guide-only -->
 
+**Turn the hooks off for the TDD steps.** A red test fails on purpose, but the Stop hooks from Modules 5 and 7 can send Claude back to work before you see it. Ask Claude:
+
+```
+Add "disableAllHooks": true to .claude/settings.local.json in the folder where I started you. Create the file if it does not exist, and keep the other entries.
+```
+
+This turns off all hooks, also the course hooks and the deny guard from Module 7, and your custom status line. The setting is in a file, so the hooks also stay off in new sessions until you remove it. Read each permission prompt. You turn the hooks on again at the end of 9.4a. If you stop before that, do the step "Turn the hooks on again" first.
+
 For Task 2, tell Claude to use strict test-driven development. Describe the TDD cycle you want it to follow -- write one failing test, write minimum code to pass it, refactor, repeat. Give it a simple starting behavior to test first.
 
 Try something like:
 
 ```
-Implement the coverage parser using strict TDD. Write ONE failing test for the simplest behavior first -- like 'the parser can read a coverage report file and return the total line count.' Run it, confirm it fails, then write the minimum code to pass. Refactor if needed, then move to the next test. Don't skip ahead.
+Implement the coverage parser in workspace/sentinel/ using strict TDD. Write ONE failing test for the simplest behavior first -- like 'the parser can read a coverage report file and return the total line count.' Run it, confirm it fails, then write the minimum code to pass. Refactor if needed, then move to the next test. Don't skip ahead.
 ```
 
 Watch Claude go through multiple red-green-refactor cycles. This is where the build-test-fix loop becomes second nature.
@@ -109,10 +137,10 @@ Before Claude runs the full pipeline, walk through a single test end to end by h
 **RED — write a failing test first.**
 
 ```
-Add exactly one test: assert that checkFunctionLength(["function foo() {", "  return 1;", "}"]) returns {passed: true}. Do NOT implement checkFunctionLength yet.
+Add exactly one test in workspace/sentinel/: assert that checkFunctionLength(["function foo() {", "  return 1;", "}"]) returns {passed: true}. Do NOT implement checkFunctionLength yet.
 ```
 
-Run your test runner. You should see red — "checkFunctionLength is not defined" or the test-framework equivalent. If it passes, something is wrong.
+Run your tests: `! (cd workspace/sentinel && <your test command>)`. You should see red — "checkFunctionLength is not defined" or the test-framework equivalent. If it passes, something is wrong.
 
 **GREEN — minimum code to pass.**
 
@@ -133,6 +161,14 @@ Run tests: still green. That's a complete red-green-refactor cycle on one named 
 **Why this matters.** Without TDD, Claude will happily write a 50-line checker covering every case it imagines -- nested functions, arrow syntax, class methods -- most of them subtly wrong, then claim it's done. TDD forces one test at a time. Each test names one behavior. Each implementation covers exactly what the tests require. The final function is exactly as large as your tests demand -- not larger.
 
 **STOP -- What you just did:** You saw the full red/green/refactor loop on one test case. The remaining tests (threshold violations, multi-function files, edge cases) run through the same loop -- each cycle short, each forcing you to decide "what's the next behavior?" before Claude writes code. That cadence is the discipline.
+
+**Turn the hooks on again.** When your TDD cycles are finished and all tests pass, ask Claude:
+
+```
+Remove "disableAllHooks" from .claude/settings.local.json. Keep the other entries.
+```
+
+Then type `/hooks` to see that your hooks are back.
 
 ### 9.5 Complete the Remaining Tasks
 
@@ -167,8 +203,14 @@ Ask Claude to add a SubagentStop hook that acts as a quality gate for subagent w
 Try something like:
 
 ```
-Add a prompt-based SubagentStop hook to settings.json that checks whether a subagent that wrote code also ran the test suite. If tests weren't run, respond with ok: false and tell the subagent to run tests before finishing.
+Add a prompt-based SubagentStop hook to .claude/settings.json with the matcher ".+". It should check last_assistant_message in the hook input. If the subagent says that it wrote code in workspace/sentinel/ but does not report a test run and its result, respond with ok: false and tell the subagent to run the tests and report the result before finishing. In all other cases, and when stop_hook_active is true, respond with ok: true. Keep the hooks that are there.
 ```
+
+The matcher `.+` limits the hook to subagents that have a type name. Claude Code also fires SubagentStop for some of its own internal agents, and their type is normally empty. The hook model gets the hook input and your prompt, so it judges by what the subagent reports in its last message.
+
+Test it: ask Claude to run one of your Module 8 agents on a small task.
+
+**Keep or remove:** keep this hook for the checkpoint and Module 10. It calls a model each time a subagent finishes. To remove it later, delete its entry from `hooks.SubagentStop` in `.claude/settings.json`.
 
 ### 9.7 Cross-Session Collaboration
 
@@ -176,13 +218,21 @@ Add a prompt-based SubagentStop hook to settings.json that checks whether a suba
 **Why this step:** Cross-session task sharing is how you scale to multiple Claude instances working on the same feature. This is the foundation for the parallel development workflow you will use in Module 10.
 <!-- /guide-only -->
 
-Start a second Claude Code session that shares the same task list:
+Your first session already uses the name `sentinel-coverage`. Open a second terminal in the same folder and start a second Claude Code session with the same two variables:
 
-```
-CLAUDE_CODE_TASK_LIST_ID=sentinel-coverage claude
+```bash
+CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=sentinel-coverage claude
 ```
 
-In the second session, you can see the same tasks and their current statuses. If one session completes a task, the other session sees the update.
+In Windows PowerShell:
+
+```powershell
+$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"
+$env:CLAUDE_CODE_TASK_LIST_ID = "sentinel-coverage"
+claude
+```
+
+In the second session, press `Ctrl+T` or ask "show me all tasks". You can see the same tasks and their current statuses. If one session completes a task, the other session sees the update. When you are done, type `/exit` in the second session.
 
 **STOP -- What you just did:** You shared a task list between two separate Claude Code sessions using `CLAUDE_CODE_TASK_LIST_ID`. Both sessions see the same tasks and their statuses update in real time. This is how you coordinate parallel work -- one session works on Task A while another works on the independent Task B, and neither duplicates effort. You will use this pattern heavily in Module 10 with git worktrees.
 
@@ -193,49 +243,48 @@ Two new tools for recurring automation within a session:
 **`/loop`** (v2.1.71) — run a prompt or slash command on a recurring interval. Examples:
 - `/loop 5m check the deploy` — runs every 5 minutes
 - `/loop 10m /doctor` — runs `/doctor` every 10 minutes
-- Default interval is 10 minutes if omitted
+- If you leave out the interval, Claude chooses the delay after each run, between one minute and one hour
 
 **Cron scheduling** (v2.1.71) — create recurring prompts using cron-style scheduling within a session. More flexible than `/loop` for complex schedules.
 
-**`CLAUDE_CODE_DISABLE_CRON`** (v2.1.72) — set this env var to immediately stop all scheduled cron jobs mid-session.
+**`CLAUDE_CODE_DISABLE_CRON`** (v2.1.72) — set this env var to `1` to immediately stop all scheduled cron jobs mid-session.
 
-Try `/loop` with a monitoring task that makes sense for your project.
+Try `/loop` with a monitoring task that makes sense for your project. When you are done, ask Claude to cancel the loop.
 
 - `/proactive` is now an alias for `/loop` (v2.1.105) -- use whichever name feels more natural.
-- `--resume`/`--continue` now resurrects unexpired scheduled tasks (v2.1.110) -- scheduled work survives session restarts.
+- `--resume`/`--continue` restores unexpired scheduled tasks (v2.1.110), such as `/loop 5m`. To restart a loop without an interval, run its `/loop` command again.
 
 ### 9.9 /loop cancellation and wakeup banner (v2.1.113)
 
 Two small `/loop` refinements worth noting:
 
-- **Esc cancels pending wakeups.** Press Esc mid-session to cancel any pending `/loop` wakeup. Before this, you had to wait for the wakeup to fire before you could stop the loop.
+- **Esc stops a loop without an interval.** While the loop waits for its next run, press `Esc` on an empty prompt. `Esc` does not stop a loop with an interval, such as `/loop 5m`. Ask Claude to cancel it, or select it in `/tasks` and press `x`. A loop that you do not cancel ends after 30 days.
 - **Wakeup banner.** When a scheduled `/loop` fires, Claude displays "Claude resuming /loop wakeup" so you can tell the current turn is from the schedule rather than fresh input.
 
-If you wire a long-running `/loop` for TDD verification or deployment polling, these make the loop safe to interrupt without hunting for the right signal.
+If you wire a long-running `/loop` for TDD verification or deployment polling, cancel it when the work is done.
 
 ### 9.10 `cleanupPeriodDays` retention + stable TaskList ordering (v2.1.117, v2.1.119)
 
 Two settings-layer updates that affect how task data ages:
 
-**`cleanupPeriodDays` now sweeps tasks and shell-snapshots too** (v2.1.117). The setting in `~/.claude/settings.json` controls how long Claude Code keeps local session artifacts before pruning them. It used to cover conversations only, so a long-running install could accumulate megabytes of dead `.claude/tasks/` metadata and shell snapshots that never got cleaned up. Now the same window applies to all three.
+**`cleanupPeriodDays` now sweeps tasks and shell-snapshots too** (v2.1.117). The setting in `~/.claude/settings.json` controls how long Claude Code keeps local session artifacts before pruning them. It used to cover conversations only, so a long-running install could accumulate megabytes of dead `~/.claude/tasks/` metadata and shell snapshots that never got cleaned up. Now the same window applies to all three. In `~/.claude/settings.json`:
 
 ```json
-// ~/.claude/settings.json
 {
   "cleanupPeriodDays": 30
 }
 ```
 
-30 days is a reasonable default for most work. If you rely on re-opening old tasks across months, bump it higher.
+30 days is the default, and the minimum is 1. If you rely on re-opening old tasks across months, bump it higher. A lower value deletes old conversations of all your projects without a message. To go back to the default, delete the line.
 
-**`TaskList` returns stable order** (v2.1.119). `TaskList` previously returned tasks in arbitrary filesystem order — "first" could be anything. Now it's a stable, deterministic sequence. Matters if you have scripts or skills that iterate `TaskList` and expect consistent results across runs.
+**`TaskList` returns stable order** (v2.1.119). `TaskList` previously returned tasks in arbitrary filesystem order — "first" could be anything. Now the tasks are sorted by ID. Matters if you have scripts or skills that iterate `TaskList` and expect consistent results across runs.
 
 ### 9.11 `/goal`: work until a condition is met
 
 `/goal` (v2.1.139) sets a verifiable completion condition and Claude keeps working across turns until it's met -- a fast model checks after each turn and feeds its reasoning back if the condition fails. This is different from `/loop`, which reruns on a fixed *time interval* regardless of state.
 
 ```
-/goal the coverage parser's tests all pass
+/goal the coverage parser's tests in workspace/sentinel/ all pass, or stop after 20 turns
 ```
 
 A live overlay shows elapsed time, turns, and token spend. `/goal` (no args) reports status; `/goal clear` cancels an unmet goal. Write conditions Claude can prove from the transcript (e.g., "`npm test` exits 0") and bound long ones ("or stop after 20 turns"). Works in interactive, `-p`, and Remote Control. Gotcha: it's unavailable when `disableAllHooks` or `allowManagedHooksOnly` is set, since it relies on an internal Stop hook.
@@ -249,9 +298,10 @@ Task graphs, TDD, cross-session persistence, and subagent verification. This is 
 - [ ] Tasks were created with dependencies (task graph, not flat list)
 - [ ] You built the coverage parser using strict TDD (red-green-refactor)
 - [ ] All 5 tasks are complete with coverage tracking integrated
-- [ ] SubagentStop hook verifies subagents run tests
+- [ ] SubagentStop hook checks that subagents report a test run
 - [ ] You understand cross-session task sharing via CLAUDE_CODE_TASK_LIST_ID
 - [ ] `Ctrl+T` shows the task list in the terminal
+- [ ] The hooks are on again after the TDD steps (`/hooks` lists them)
 - [ ] Tried `/loop` for a recurring task
-- [ ] Set an appropriate `cleanupPeriodDays` value in `~/.claude/settings.json`
+- [ ] Know what `cleanupPeriodDays` does (30 days is the default, so you do not need to set it)
 - [ ] Used `/goal` with a provable condition and know how it differs from `/loop`
