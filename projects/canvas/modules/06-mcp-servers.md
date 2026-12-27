@@ -20,6 +20,8 @@
 >
 > See the [glossary](../../../GLOSSARY.md) for related terms.
 
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/skills/` and `.mcp.json` from that folder. Your program is in `workspace/canvas-site/`, so the commands and prompts name that path. If you started Claude inside the project folder, remove `workspace/canvas-site/` from the paths. When a step says "restart" or "new session", type `/exit` and run `claude` in the same folder.
+
 ### 6.1 What Is MCP
 
 <!-- guide-only -->
@@ -36,21 +38,21 @@ MCP servers talk to Claude Code over a **transport**. You will see three:
 
 - **`stdio`** (default) -- the MCP server runs as a subprocess Claude spawns. The server reads requests from stdin and writes responses to stdout. Use this for local tools (filesystems, databases, local APIs). This is what 90% of `claude mcp add` commands use.
 - **`http`** -- the MCP server is a long-running HTTP service. You give Claude a URL and it makes HTTP requests to the server. Use this when the MCP server is shared across machines or already running as a web service.
-- **`sse`** (server-sent events) -- same as HTTP but the server streams events back. Use this when you want live updates (file watchers, log streams).
+- **`sse`** (server-sent events) -- an older transport for remote servers. It is deprecated.
 
-**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. Use `sse` only if you need push-style updates from the server.
+**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. `sse` is deprecated: use `http` for every remote server. Claude Code switches to SSE when a server supports only that.
 
 ### 6.1c MCP Security Posture
 
 Before you connect your first MCP server, three security concepts worth holding in mind.
 
-**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," sandbox the session or skip.
+**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," run Claude Code in a container or virtual machine, or skip the server. The Bash sandbox does not limit local MCP servers.
 
 **Elicitation lets servers ask you questions.** MCP servers can emit elicitation requests mid-conversation — "I need an API key to proceed" or "Confirm you want me to write to this path." Claude surfaces these for approval. There's also an auto-answer mechanism for routine prompts.
 
 The abuse pattern: a compromised server emits an elicitation that looks routine ("retry with default parameters?") but carries a parameter change under the hood. Auto-answering elicitations from untrusted servers is the same trust decision as permanent-approving a command — fine for well-known routine interactions, risky otherwise. When in doubt, answer each elicitation manually.
 
-**Channel scopes limit the attack surface.** MCP servers can be constrained to a subset of tools rather than the full toolbox. If a server only needs file-read, grant file-read. If it only needs database-query, grant that. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
+**Permission rules limit the attack surface.** Deny the tools that you do not need in the `permissions` block of your settings, for example `"deny": ["mcp__canvas-fs__write_file"]`. A rule covers only the tool that it names. If you only need a server to read, look at its tools in `/mcp` and deny each one that can write. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
 
 The principle: every MCP server is a new principal in your trust boundary. Treat it like a service account with narrow scopes, not like you gave it root. See also [docs/SAFETY-AND-TRUST.md](../../../docs/SAFETY-AND-TRUST.md) for the cross-feature threat model.
 
@@ -62,23 +64,27 @@ npm view <package>
 
 If that returns 404, the package doesn't exist — ask Claude for the current equivalent and verify again. The commands below use packages confirmed real at the time of writing (`@modelcontextprotocol/server-filesystem` is Anthropic-published; `mcp-sqlite` and `mcp-fetch-server` are community-maintained). Treat community packages with the same scrutiny you'd give any npm dependency. See SAFETY-AND-TRUST.md §2 on hallucinated packages.
 
+**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions.
+
 ### 6.2 Add a Filesystem MCP Server
 
-For enhanced file operations on your site files:
+For enhanced file operations on your site files.
+
+Run each `claude mcp add` command in a terminal, in the course root (the folder where you start Claude), not inside Claude and not in another folder: a local server belongs to the project where you ran the command. The shell replaces `$PWD` with the absolute path of that folder. Start a new Claude Code session after you add a server.
 
 On Windows:
 
 ```
-claude mcp add --transport stdio canvas-fs -- cmd /c npx -y @modelcontextprotocol/server-filesystem --root .
+claude mcp add --transport stdio canvas-fs -- cmd /c npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/canvas-site"
 ```
 
 On macOS/Linux:
 
 ```
-claude mcp add --transport stdio canvas-fs -- npx -y @modelcontextprotocol/server-filesystem --root .
+claude mcp add --transport stdio canvas-fs -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/canvas-site"
 ```
 
-After adding, check the status:
+After adding, check the status in a new session:
 
 ```
 /mcp
@@ -103,25 +109,25 @@ for populating your portfolio with real data.
 On Windows:
 
 ```
-claude mcp add --transport stdio canvas-fetch -- cmd /c npx -y mcp-fetch-server
+claude mcp add --transport stdio canvas-fetch -- cmd /c npx -y mcp-fetch-server@2.0.1
 ```
 
 On macOS/Linux:
 
 ```
-claude mcp add --transport stdio canvas-fetch -- npx -y mcp-fetch-server
+claude mcp add --transport stdio canvas-fetch -- npx -y mcp-fetch-server@2.0.1
 ```
 
 Now try it out. Ask Claude to use the Fetch server to pull in real content for your portfolio. For example:
 
 ```
-Using the canvas-fetch MCP server, fetch my GitHub profile and use the data to populate the projects page with real project cards.
+Using the canvas-fetch MCP server, fetch my GitHub profile and use the data to populate the projects page in workspace/canvas-site with real project cards.
 ```
 
 Or if you do not have public repos, give Claude any URL and ask it to pull content from there:
 
 ```
-Use the fetch server to grab content from [your URL] and convert it to an HTML entry for the site.
+Use the fetch server to grab content from [your URL] and convert it to an HTML entry for the site in workspace/canvas-site.
 ```
 
 ### 6.4 Check MCP Status
@@ -142,31 +148,41 @@ should see both `canvas-fs` and `canvas-fetch`.
 
 ### 6.5 Create .mcp.json for Team Sharing
 
-To share MCP configuration with your team, use the project scope:
+To share MCP configuration with your team, use the project scope. Run this in the course root:
 
 ```
-claude mcp add --transport stdio canvas-fs --scope project -- npx -y @modelcontextprotocol/server-filesystem --root .
+claude mcp add --transport stdio canvas-fs --scope project -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 '${CLAUDE_PROJECT_DIR:-.}/workspace/canvas-site'
 ```
 
-This creates a `.mcp.json` file at your project root:
+This creates a `.mcp.json` file in the course root:
 
 ```json
 {
   "mcpServers": {
     "canvas-fs": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "--root", "."],
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2.4.3", "${CLAUDE_PROJECT_DIR:-.}/workspace/canvas-site"],
       "env": {}
     }
   }
 }
 ```
 
-Commit this file so teammates get the same MCP setup.
+`${CLAUDE_PROJECT_DIR:-.}` stands for the folder where you started Claude. It keeps your home path out of the file.
+
+For this exercise, `.mcp.json` goes in the course root, because your session loads it from there. You do not need to commit it to your copy of the course. In a normal project, it goes in the root of that project, and you commit it so teammates get the same MCP setup.
+
+Then remove the local copy, or it hides the project one. In a terminal in the course root, run:
+
+```
+claude mcp remove canvas-fs --scope local
+```
+
+Restart Claude Code, approve the server from `.mcp.json` when it asks, and check `/mcp`. The `canvas-fetch` server stays local.
 
 **`.mcp.json` is shipped with your repo.**
 
-The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading.
+The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading. `claude -p` shows no prompt and connects these servers without asking. Read `.mcp.json` before you run it in a repo that you did not write.
 
 Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or GitHub Actions workflow changes. Ask: what command or URL is being added, who controls it, what data does it see once connected.
 
@@ -191,14 +207,14 @@ Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or 
 Create a "publish" skill that combines MCP tools with built-in tools to validate and package your site for deployment. Describe the workflow to Claude:
 
 ```
-Create a 'publish' skill that validates the site, generates a sitemap.xml, copies everything into a dist/ directory, minifies the CSS, and shows a deployment summary. Set disable-model-invocation to true and include mcp__canvas-fs__* in the allowed-tools so it can use the filesystem MCP server.
+Create a 'publish' skill that validates the site in workspace/canvas-site, generates a sitemap.xml, copies everything into workspace/canvas-site/dist/, minifies the CSS, and shows a deployment summary. Set disable-model-invocation to true and include mcp__canvas-fs__* in the allowed-tools so it can use the filesystem MCP server.
 ```
 
 Discuss the publish steps with Claude -- you might want different minification, or maybe you want to skip certain files. This is your deployment workflow.
 
 Test it: `/publish`
 
-**STOP -- What you just did:** You created a skill that combines MCP tools with built-in tools into a single workflow. The `allowed-tools` frontmatter field (`mcp__canvas-fs__*`) grants the skill access to MCP server tools using the naming pattern `mcp__<server-name>__<tool-name>`. This is the Skills + MCP integration pattern -- your most powerful automation combines custom skills with external data sources.
+**STOP -- What you just did:** You created a skill that combines MCP tools with built-in tools into a single workflow. The `allowed-tools` frontmatter field (`mcp__canvas-fs__*`) lets Claude use all tools of that server without a permission prompt while the skill runs, also the tools that write. The naming pattern is `mcp__<server-name>__<tool-name>`. This is the Skills + MCP integration pattern -- your most powerful automation combines custom skills with external data sources.
 
 ### 6.8 Connect a Tool You Actually Use
 
@@ -211,7 +227,7 @@ The MCP servers you added above are local utilities -- filesystem and fetch. But
 | Figma | Read design files, extract colors and specs | `claude mcp add --transport http figma-remote-mcp https://mcp.figma.com/mcp` |
 | Canva | Search and export Canva designs | `claude mcp add --transport http canva https://mcp.canva.com/mcp` |
 | Netlify | Deploy and manage your site from Claude | `claude mcp add --transport http netlify https://netlify-mcp.netlify.app/mcp` |
-| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport sse atlassian https://mcp.atlassian.com/v1/sse` |
+| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp` |
 
 Notice the `--transport http` flag -- that is how you connect to remote cloud servers (as opposed to `--transport stdio` for local servers like the filesystem MCP).
 
@@ -221,7 +237,7 @@ If you want the server available across all your projects, add `--scope user`:
 claude mcp add --transport http figma-remote-mcp --scope user https://mcp.figma.com/mcp
 ```
 
-After adding, run `/mcp` to authenticate and verify the connection. Then try it out:
+After adding, start a new session and run `/mcp` to authenticate and verify the connection. Then try it out:
 
 ```
 Using the Figma MCP server, look at my recent files and suggest which design tokens I should add to my portfolio's CSS custom properties.
@@ -250,9 +266,9 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 ```json
 {
   "mcpServers": {
-    "fs": {
+    "canvas-fs": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "--root", "."],
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2.4.3", "${CLAUDE_PROJECT_DIR:-.}/workspace/canvas-site"],
       "alwaysLoad": true
     }
   }
@@ -261,7 +277,7 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 
 Use it for small, frequently-needed servers (a project-specific lint runner, a database connector) where the lazy-load round-trip is wasted overhead. Avoid it for servers with dozens of tools -- the tool descriptions count against your context window even when unused.
 
-> **STOP** -- Pick one of your MCP servers, add `"alwaysLoad": true` to it in `.mcp.json`, restart Claude Code, and confirm via `/mcp` that its tools are loaded immediately.
+> **STOP** -- Add `"alwaysLoad": true` to the `canvas-fs` entry in `.mcp.json` and restart Claude Code. Check `/mcp`: the server must be connected. Then run `/context all`: it must not label the tools of this server `(deferred)` or `(loaded on-demand)`.
 
 ### 6.11 MCP polish: tool counts, channels-with-API, reserved names
 
@@ -271,7 +287,7 @@ Three small MCP changes since v2.1.122:
 
 **`--channels` works with API-key auth** (v2.1.128). Previously OAuth-only. Now also works with `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`. Console organizations with managed settings must explicitly set `channelsEnabled: true`; consumer/individual API-key users get it automatically.
 
-**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. The name is reserved for the workspace channel feature.
+**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. Claude Code reserves the names of its built-in servers, for example `workspace` and `computer-use`.
 
 > **STOP** -- Run `/mcp` and check that your servers show tool counts. If any show 0 tools (legitimately), or "connected · tools fetch failed", that's a misconfiguration to investigate.
 
@@ -279,11 +295,11 @@ Three small MCP changes since v2.1.122:
 
 Two v2.1.139 MCP conveniences:
 
-**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
+**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. In `.mcp.json`, write it with a default, as you did above: `${CLAUDE_PROJECT_DIR:-.}`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
 
 **`/mcp` Reconnect hot-reloads `.mcp.json`.** The Reconnect action now re-reads `.mcp.json` before reconnecting, so config edits apply without restarting the session. A failed reconnect now shows the HTTP status and URL instead of a generic error.
 
-> **STOP** -- Edit a server entry in your `.mcp.json` (for example, change an env var or arg), then use `/mcp` -> Reconnect and confirm the change took effect without restarting Claude Code.
+> **STOP** -- In the `canvas-fs` entry of your `.mcp.json`, add `/docs` to the end of the folder path (use a folder that exists). Use `/mcp` -> `canvas-fs` -> Reconnect, then open the server in `/mcp` and check that its command line shows the new path. Change the path back and reconnect again. If the change does not show, restart Claude Code.
 
 ### Checkpoint
 
@@ -292,10 +308,10 @@ Claude Code now reaches beyond your local files. MCP servers give it access to d
 - [ ] Filesystem MCP server is connected (`/mcp` shows it active)
 - [ ] Fetch MCP server is connected
 - [ ] You used Fetch to pull real data into the site
-- [ ] `.mcp.json` exists for team sharing
+- [ ] `.mcp.json` exists in the course root with `canvas-fs`, and the local copy is removed
 - [ ] You understand the three MCP scopes (local, project, user)
 - [ ] Publish skill orchestrates MCP tools to validate and package the site
-- [ ] `dist/` directory contains a deployable version of the site
+- [ ] `workspace/canvas-site/dist/` contains a deployable version of the site
 - [ ] Understand MCP elicitation and channels
 - [ ] (Optional) You connected an MCP server for a tool you actually use
 - [ ] Set `"alwaysLoad": true` on at least one server in `.mcp.json`

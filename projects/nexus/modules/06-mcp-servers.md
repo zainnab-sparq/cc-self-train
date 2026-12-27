@@ -20,6 +20,8 @@
 >
 > See the [glossary](../../../GLOSSARY.md) for related terms.
 
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/skills/` and `.mcp.json` from that folder. Your program is in `workspace/nexus-gateway/`, so the commands and prompts name that path. If you started Claude inside the project folder, remove `workspace/nexus-gateway/` from the paths. When a step says "restart" or "new session", type `/exit` and run `claude` in the same folder.
+
 ### 6.1 What is MCP
 
 MCP (Model Context Protocol) connects Claude Code to external tools, databases, and APIs. Skills teach Claude **what to do**; MCP gives Claude **access to things**.
@@ -34,21 +36,21 @@ MCP servers talk to Claude Code over a **transport**. You will see three:
 
 - **`stdio`** (default) -- the MCP server runs as a subprocess Claude spawns. The server reads requests from stdin and writes responses to stdout. Use this for local tools (filesystems, databases, local APIs). This is what 90% of `claude mcp add` commands use.
 - **`http`** -- the MCP server is a long-running HTTP service. You give Claude a URL and it makes HTTP requests to the server. Use this when the MCP server is shared across machines or already running as a web service.
-- **`sse`** (server-sent events) -- same as HTTP but the server streams events back. Use this when you want live updates (file watchers, log streams).
+- **`sse`** (server-sent events) -- an older transport for remote servers. It is deprecated.
 
-**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. Use `sse` only if you need push-style updates from the server.
+**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. `sse` is deprecated: use `http` for every remote server. Claude Code switches to SSE when a server supports only that.
 
 ### 6.1c MCP Security Posture
 
 Before you connect your first MCP server, three security concepts worth holding in mind.
 
-**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," sandbox the session or skip.
+**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," run Claude Code in a container or virtual machine, or skip the server. The Bash sandbox does not limit local MCP servers.
 
 **Elicitation lets servers ask you questions.** MCP servers can emit elicitation requests mid-conversation — "I need an API key to proceed" or "Confirm you want me to write to this path." Claude surfaces these for approval. There's also an auto-answer mechanism for routine prompts.
 
 The abuse pattern: a compromised server emits an elicitation that looks routine ("retry with default parameters?") but carries a parameter change under the hood. Auto-answering elicitations from untrusted servers is the same trust decision as permanent-approving a command — fine for well-known routine interactions, risky otherwise. When in doubt, answer each elicitation manually.
 
-**Channel scopes limit the attack surface.** MCP servers can be constrained to a subset of tools rather than the full toolbox. If a server only needs file-read, grant file-read. If it only needs database-query, grant that. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
+**Permission rules limit the attack surface.** Deny the tools that you do not need in the `permissions` block of your settings. For read-only work, deny every tool that can write, not only the tool with "delete" in its name. The `query` tool of the SQLite server in this module runs any SQL, so it can also delete: deny it too, for example `"deny": ["mcp__sqlite__query", "mcp__sqlite__create_record", "mcp__sqlite__update_records", "mcp__sqlite__delete_records"]`, or connect the server to a copy of the database. (Do not deny `query` for this module: the exercises use it.) `/mcp` shows the tools of each server. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
 
 The principle: every MCP server is a new principal in your trust boundary. Treat it like a service account with narrow scopes, not like you gave it root. See also [docs/SAFETY-AND-TRUST.md](../../../docs/SAFETY-AND-TRUST.md) for the cross-feature threat model.
 
@@ -60,28 +62,32 @@ npm view <package>
 
 If that returns 404, the package doesn't exist — ask Claude for the current equivalent and verify again. The commands below use packages confirmed real at the time of writing (`@modelcontextprotocol/server-filesystem` is Anthropic-published; `mcp-sqlite` is community-maintained). Treat community packages with the same scrutiny you'd give any npm dependency. See SAFETY-AND-TRUST.md §2 on hallucinated packages.
 
+**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions.
+
 ### 6.2 Add the SQLite MCP Server
 
-Connect an MCP server so Claude can directly inspect and manage the cache database:
+Connect an MCP server so Claude can directly inspect and manage the cache database.
+
+Run each `claude mcp add` command in a terminal, in the course root (the folder where you start Claude), not inside Claude and not in another folder: a local server belongs to the project where you ran the command. The shell replaces `$PWD` with the absolute path of that folder. Start a new Claude Code session after you add a server.
 
 ```
 # macOS / Linux
-claude mcp add --transport stdio sqlite -- npx -y mcp-sqlite --db-path ./cache.db
+claude mcp add --transport stdio sqlite -- npx -y mcp-sqlite@1.0.9 "$PWD/workspace/nexus-gateway/cache.db"
 
 # Windows (requires cmd /c wrapper)
-claude mcp add --transport stdio sqlite -- cmd /c npx -y mcp-sqlite --db-path ./cache.db
+claude mcp add --transport stdio sqlite -- cmd /c npx -y mcp-sqlite@1.0.9 "$PWD/workspace/nexus-gateway/cache.db"
 ```
 
-If a SQLite MCP server is not available, ask Claude: `Help me set up an MCP server for a SQLite database at ./cache.db for my platform.`
+If a SQLite MCP server is not available, ask Claude: `Help me set up an MCP server for a SQLite database at workspace/nexus-gateway/cache.db for my platform.`
 
 ### 6.3 Add the Filesystem MCP Server
 
 ```
 # macOS / Linux
-claude mcp add --transport stdio filesystem -- npx -y @modelcontextprotocol/server-filesystem --root .
+claude mcp add --transport stdio filesystem -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/nexus-gateway"
 
 # Windows
-claude mcp add --transport stdio filesystem -- cmd /c npx -y @modelcontextprotocol/server-filesystem --root .
+claude mcp add --transport stdio filesystem -- cmd /c npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/nexus-gateway"
 ```
 
 **STOP -- What you just did:** You connected two MCP servers that give Claude new capabilities: direct SQLite database access and filesystem operations. The `claude mcp add` command registered them, and now Claude can use their tools alongside its built-in tools. Think of MCP servers as "plugins for Claude's toolbox" -- each one adds new abilities.
@@ -103,25 +109,37 @@ Inside Claude Code, run `/mcp` to see both servers with their status. Also verif
 
 ### 6.5 Create .mcp.json for the Project
 
-For team sharing, create a project-scoped `.mcp.json` at the project root:
+For team sharing, create a project-scoped `.mcp.json`. For this exercise, create it in the course root:
 
 ```json
 {
   "mcpServers": {
     "sqlite": {
       "command": "npx",
-      "args": ["-y", "mcp-sqlite", "--db-path", "./cache.db"],
+      "args": ["-y", "mcp-sqlite@1.0.9", "${CLAUDE_PROJECT_DIR:-.}/workspace/nexus-gateway/cache.db"],
       "env": {}
     }
   }
 }
 ```
 
-Or use: `claude mcp add --scope project sqlite-cache -- npx -y mcp-sqlite --db-path ./cache.db`
+Or use this command in the course root: `claude mcp add --scope project sqlite -- npx -y mcp-sqlite@1.0.9 '${CLAUDE_PROJECT_DIR:-.}/workspace/nexus-gateway/cache.db'`
+
+`${CLAUDE_PROJECT_DIR:-.}` stands for the folder where you started Claude. It keeps your home path out of the file.
+
+For this exercise, the file goes in the course root, because your session loads it from there. You do not need to commit it to your copy of the course. In a normal project, it goes in the root of that project, and you commit it so teammates get the same MCP setup.
+
+Then remove the local copy, or it hides the project one. In a terminal in the course root, run:
+
+```
+claude mcp remove sqlite --scope local
+```
+
+Restart Claude Code, approve the server from `.mcp.json` when it asks, and check `/mcp`. The `filesystem` server stays local.
 
 **`.mcp.json` is shipped with your repo.**
 
-The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading.
+The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading. `claude -p` shows no prompt and connects these servers without asking. Read `.mcp.json` before you run it in a repo that you did not write.
 
 Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or GitHub Actions workflow changes. Ask: what command or URL is being added, who controls it, what data does it see once connected.
 
@@ -135,7 +153,7 @@ Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or 
 
 **Quick check before continuing:**
 - [ ] `/mcp` shows both SQLite and filesystem servers with green status
-- [ ] `.mcp.json` exists at the project root
+- [ ] `.mcp.json` exists in the course root with the `sqlite` server, and the local copy of `sqlite` is removed
 - [ ] You can explain the difference between local, project, and user scopes
 
 **Engineering value:**
@@ -147,7 +165,7 @@ Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or 
 Now use the SQLite MCP server to build the caching layer. Describe the caching behavior you want and let Claude design the schema and implementation. Tell Claude to use MCP to inspect the database as it builds.
 
 ```
-I want to add response caching to the gateway using SQLite. Cache GET request responses with a configurable TTL per route. If a cached response exists and hasn't expired, return it without hitting the upstream. I also want CLI commands for cache stats and cache clear. Use the SQLite MCP tools to inspect the database as you build this.
+I want to add response caching to the gateway in workspace/nexus-gateway using SQLite. Store the cache in workspace/nexus-gateway/cache.db. Cache GET request responses with a configurable TTL per route. If a cached response exists and hasn't expired, return it without hitting the upstream. I also want CLI commands for cache stats and cache clear. Use the SQLite MCP tools to inspect the database as you build this.
 ```
 
 Claude will design the cache table schema, implement the caching logic, and add the CLI commands. It may ask you about cache key strategy, what happens on TTL expiry, and whether you want cache size limits. Answer based on your preferences.
@@ -171,7 +189,7 @@ Want to see how skills and MCP work together?
 Ask Claude to create a skill that orchestrates MCP tools for cache inspection. Describe the kind of report you want -- totals, hit rates, top keys, expired entries.
 
 ```
-Create a cache-inspect skill that uses the SQLite MCP tools to query cache.db and generate a report. I want to see total entries, size, oldest and newest entries, hit/miss ratio, top 5 most-accessed keys, and any expired entries that haven't been cleaned up. If I pass a path argument, filter to matching entries. This one can be auto-invoked by Claude.
+Create a cache-inspect skill that uses the SQLite MCP tools to query workspace/nexus-gateway/cache.db and generate a report. I want to see total entries, size, oldest and newest entries, hit/miss ratio, top 5 most-accessed keys, and any expired entries that haven't been cleaned up. If I pass a path argument, filter to matching entries. This one can be auto-invoked by Claude.
 ```
 
 This demonstrates the skills+MCP pattern: the skill provides the workflow logic ("what to do"), while MCP provides the tool access ("ability to query SQLite").
@@ -186,11 +204,13 @@ The MCP servers you added above are local utilities -- SQLite and filesystem. Bu
 |------|------------------|---------|
 | Sentry | Query real errors hitting your gateway | `claude mcp add --transport http sentry https://mcp.sentry.dev/mcp` |
 | Honeycomb | Query observability data and SLOs | `claude mcp add --transport http honeycomb https://mcp.honeycomb.io/mcp` |
-| GitHub | Manage issues for the gateway project | `claude mcp add --transport http github https://api.githubcopilot.com/mcp/` |
+| GitHub | Manage issues for the gateway project | `claude mcp add --transport http github https://api.githubcopilot.com/mcp/ --header "Authorization: Bearer YOUR_GITHUB_PAT"` |
 | Cloudflare | Inspect deployed app state | `claude mcp add --transport http cloudflare https://bindings.mcp.cloudflare.com/mcp` |
-| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport sse atlassian https://mcp.atlassian.com/v1/sse` |
+| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp` |
 
 Notice the `--transport http` flag -- that is how you connect to remote cloud servers (as opposed to `--transport stdio` for local servers like SQLite).
+
+The GitHub server needs a personal access token. First create a fine-grained token in your [GitHub token settings](https://github.com/settings/personal-access-tokens), then put it in place of `YOUR_GITHUB_PAT` when you run the command in your terminal. Do not paste the token into the chat or into `.mcp.json`. The command stores it in `~/.claude.json`, so do not share that file.
 
 If you want the server available across all your projects, add `--scope user`:
 
@@ -198,7 +218,7 @@ If you want the server available across all your projects, add `--scope user`:
 claude mcp add --transport http sentry --scope user https://mcp.sentry.dev/mcp
 ```
 
-After adding, run `/mcp` to authenticate and verify the connection. Then try it out:
+After adding, start a new session and run `/mcp` to verify the connection. Sign in there if the server asks for it. GitHub uses the token, so it needs no sign-in. Then try it out:
 
 ```
 Using the Sentry MCP server, what are the most common errors in the last 24 hours?
@@ -228,8 +248,8 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 {
   "mcpServers": {
     "sqlite": {
-      "command": "uvx",
-      "args": ["mcp-server-sqlite", "--db-path", "cache.db"],
+      "command": "npx",
+      "args": ["-y", "mcp-sqlite@1.0.9", "${CLAUDE_PROJECT_DIR:-.}/workspace/nexus-gateway/cache.db"],
       "alwaysLoad": true
     }
   }
@@ -238,7 +258,7 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 
 Use it for small, critical servers the gateway hits constantly (the SQLite cache store, an upstream-health probe) where the lazy-load round-trip is wasted overhead. Avoid it for servers with dozens of tools -- the tool descriptions count against your context window even when unused.
 
-> **STOP** -- Pick one of your MCP servers, add `"alwaysLoad": true` to it in `.mcp.json`, restart Claude Code, and confirm via `/mcp` that its tools are loaded immediately.
+> **STOP** -- Add `"alwaysLoad": true` to the `sqlite` entry in `.mcp.json` and restart Claude Code. Check `/mcp`: the server must be connected. Then run `/context all`: it must not label the tools of this server `(deferred)` or `(loaded on-demand)`.
 
 ### 6.12 MCP polish: tool counts, channels-with-API, reserved names
 
@@ -248,7 +268,7 @@ Three small MCP changes since v2.1.122:
 
 **`--channels` works with API-key auth** (v2.1.128). Previously OAuth-only. Now also works with `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`. Console organizations with managed settings must explicitly set `channelsEnabled: true`; consumer/individual API-key users get it automatically.
 
-**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. The name is reserved for the workspace channel feature.
+**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. Claude Code reserves the names of its built-in servers, for example `workspace` and `computer-use`.
 
 > **STOP** -- Run `/mcp` and check that your servers show tool counts. If any show 0 tools (legitimately), or "connected · tools fetch failed", that's a misconfiguration to investigate.
 
@@ -256,11 +276,11 @@ Three small MCP changes since v2.1.122:
 
 Two v2.1.139 MCP conveniences:
 
-**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
+**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. In `.mcp.json`, write it with a default, as you did above: `${CLAUDE_PROJECT_DIR:-.}`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
 
 **`/mcp` Reconnect hot-reloads `.mcp.json`.** The Reconnect action now re-reads `.mcp.json` before reconnecting, so config edits apply without restarting the session. A failed reconnect now shows the HTTP status and URL instead of a generic error.
 
-> **STOP** -- Edit a server entry in your `.mcp.json` (for example, change an env var or arg), then use `/mcp` -> Reconnect and confirm the change took effect without restarting Claude Code.
+> **STOP** -- In the `sqlite` entry of your `.mcp.json`, change `cache.db` to `cache-test.db`. Use `/mcp` -> `sqlite` -> Reconnect, then ask Claude to list the tables: the test database has none. Change the name back, reconnect again, and delete `cache-test.db`. If the change does not show, restart Claude Code.
 
 ### Checkpoint
 
@@ -268,7 +288,7 @@ Your gateway now has persistent storage and Claude can query it directly. MCP se
 
 - [ ] SQLite MCP server is connected (`/mcp` shows it)
 - [ ] Filesystem MCP server is connected
-- [ ] `.mcp.json` exists at the project root
+- [ ] `.mcp.json` exists in the course root with the `sqlite` server, and the local copy of `sqlite` is removed
 - [ ] You can explain the three MCP scopes (local, project, user)
 - [ ] The caching layer works: GET requests are cached in SQLite
 - [ ] `nexus cache stats` and `nexus cache clear` work

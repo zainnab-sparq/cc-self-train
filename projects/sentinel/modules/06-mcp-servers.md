@@ -22,6 +22,8 @@ In this module you connect Claude to external tools through the Model Context Pr
 >
 > See the [glossary](../../../GLOSSARY.md) for related terms.
 
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/skills/` and `.mcp.json` from that folder. Your program is in `workspace/sentinel/`, so the commands and prompts name that path. If you started Claude inside the project folder, remove `workspace/sentinel/` from the paths. When a step says "restart" or "new session", type `/exit` and run `claude` in the same folder.
+
 ### 6.1 What Is MCP
 
 Ask Claude what MCP is and how it extends Claude Code's capabilities.
@@ -40,21 +42,21 @@ MCP servers talk to Claude Code over a **transport**. You will see three:
 
 - **`stdio`** (default) -- the MCP server runs as a subprocess Claude spawns. The server reads requests from stdin and writes responses to stdout. Use this for local tools (filesystems, databases, local APIs). This is what 90% of `claude mcp add` commands use.
 - **`http`** -- the MCP server is a long-running HTTP service. You give Claude a URL and it makes HTTP requests to the server. Use this when the MCP server is shared across machines or already running as a web service.
-- **`sse`** (server-sent events) -- same as HTTP but the server streams events back. Use this when you want live updates (file watchers, log streams).
+- **`sse`** (server-sent events) -- an older transport for remote servers. It is deprecated.
 
-**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. Use `sse` only if you need push-style updates from the server.
+**Rule of thumb:** Start with `stdio`. Move to `http` if you need the server to run on a different machine. `sse` is deprecated: use `http` for every remote server. Claude Code switches to SSE when a server supports only that.
 
 ### 6.1c MCP Security Posture
 
 Before you connect your first MCP server, three security concepts worth holding in mind.
 
-**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," sandbox the session or skip.
+**Untrusted servers run arbitrary code.** Adding an MCP server means Claude can call into whatever that server does. For a local `stdio` server this is "whatever command you spawned" — you're the one who typed it. For an `http` or `sse` server it's "whatever the remote service does" — you're trusting whoever operates that URL. `.mcp.json` in a cloned repo is a third-party pushing a server definition at you (see the `.mcp.json` caveat later in this module). Before connecting, ask: who wrote this server? Who's running it? What does it need to work (file access, database creds, network reach)? If any answer is "not sure," run Claude Code in a container or virtual machine, or skip the server. The Bash sandbox does not limit local MCP servers.
 
 **Elicitation lets servers ask you questions.** MCP servers can emit elicitation requests mid-conversation — "I need an API key to proceed" or "Confirm you want me to write to this path." Claude surfaces these for approval. There's also an auto-answer mechanism for routine prompts.
 
 The abuse pattern: a compromised server emits an elicitation that looks routine ("retry with default parameters?") but carries a parameter change under the hood. Auto-answering elicitations from untrusted servers is the same trust decision as permanent-approving a command — fine for well-known routine interactions, risky otherwise. When in doubt, answer each elicitation manually.
 
-**Channel scopes limit the attack surface.** MCP servers can be constrained to a subset of tools rather than the full toolbox. If a server only needs file-read, grant file-read. If it only needs database-query, grant that. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
+**Permission rules limit the attack surface.** Deny the tools that you do not need in the `permissions` block of your settings. For read-only work, deny every tool that can write, not only the tool with "delete" in its name. The `query` tool of the SQLite server in this module runs any SQL, so it can also delete: deny it too, for example `"deny": ["mcp__sentinel-db__query", "mcp__sentinel-db__create_record", "mcp__sentinel-db__update_records", "mcp__sentinel-db__delete_records"]`, or connect the server to a copy of the database. (Do not deny `query` for this module: the exercises use it.) `/mcp` shows the tools of each server. Don't hand an MCP server write access to the filesystem unless it genuinely needs that to work.
 
 The principle: every MCP server is a new principal in your trust boundary. Treat it like a service account with narrow scopes, not like you gave it root. See also [docs/SAFETY-AND-TRUST.md](../../../docs/SAFETY-AND-TRUST.md) for the cross-feature threat model.
 
@@ -66,34 +68,38 @@ npm view <package>
 
 If that returns 404, the package doesn't exist — ask Claude for the current equivalent and verify again. The commands below use packages confirmed real at the time of writing (`@modelcontextprotocol/server-filesystem` is Anthropic-published; `mcp-sqlite` is community-maintained). Treat community packages with the same scrutiny you'd give any npm dependency. See SAFETY-AND-TRUST.md §2 on hallucinated packages.
 
+**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions.
+
 ### 6.2 Add a SQLite MCP Server
 
 <!-- guide-only -->
 **Why this step:** MCP servers give Claude new capabilities it does not have built in. By adding a SQLite server, Claude can directly query and modify a database -- no need to write scripts that Claude then runs via Bash. This is a cleaner, more reliable way to work with structured data.
 <!-- /guide-only -->
 
-You will use SQLite to store analysis results, coverage history, and trend data. Add the SQLite MCP server:
+You will use SQLite to store analysis results, coverage history, and trend data. Add the SQLite MCP server.
+
+Run each `claude mcp add` command in a terminal, in the course root (the folder where you start Claude), not inside Claude and not in another folder: a local server belongs to the project where you ran the command. The shell replaces `$PWD` with the absolute path of that folder. Start a new Claude Code session after you add a server.
 
 ```
-claude mcp add --transport stdio sentinel-db -- npx -y mcp-sqlite --db-path ./sentinel.db
+claude mcp add --transport stdio sentinel-db -- npx -y mcp-sqlite@1.0.9 "$PWD/workspace/sentinel/sentinel.db"
 ```
 
 On Windows, you may need:
 
 ```
-claude mcp add --transport stdio sentinel-db -- cmd /c npx -y mcp-sqlite --db-path ./sentinel.db
+claude mcp add --transport stdio sentinel-db -- cmd /c npx -y mcp-sqlite@1.0.9 "$PWD/workspace/sentinel/sentinel.db"
 ```
 
 ### 6.3 Add a Filesystem MCP Server
 
 ```
-claude mcp add --transport stdio sentinel-fs -- npx -y @modelcontextprotocol/server-filesystem ./
+claude mcp add --transport stdio sentinel-fs -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/sentinel"
 ```
 
 On Windows:
 
 ```
-claude mcp add --transport stdio sentinel-fs -- cmd /c npx -y @modelcontextprotocol/server-filesystem ./
+claude mcp add --transport stdio sentinel-fs -- cmd /c npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/sentinel"
 ```
 
 **STOP -- What you just did:** You added two MCP servers using `claude mcp add`. Each server runs as a separate process that Claude communicates with through the Model Context Protocol. The SQLite server gives Claude direct database access, and the filesystem server gives it structured file operations. Notice that `claude mcp add` registered these servers locally -- they are stored in your user config, not in the project yet. You will fix that in Step 6.
@@ -131,22 +137,35 @@ Claude will use the MCP SQLite tools (like `mcp__sentinel-db__query`) to create 
 
 **Quick check before continuing:**
 - [ ] Both MCP servers show as connected when you run `/mcp`
-- [ ] The sentinel.db database exists with scan_results, issues, and coverage tables
+- [ ] The `workspace/sentinel/sentinel.db` database exists with scan_results, issues, and coverage tables
 - [ ] You can see Claude using `mcp__sentinel-db__` tools in its output
 
 ### 6.6 Create a Project-Scoped .mcp.json
 
-Ask Claude to create a `.mcp.json` file so team members get the same MCP setup.
+Ask Claude to create a `.mcp.json` file. In a team, this file gives everyone the same MCP setup.
 
 Try something like:
 
 ```
-Create a .mcp.json file in the project root with both the sentinel-db and sentinel-fs server configurations. I want this committed to version control so anyone who clones the repo gets the same MCP setup.
+Create a .mcp.json file in the course root (cc-self-train) with both the sentinel-db and sentinel-fs server configurations. Use the same packages and versions as my local servers. Write the paths as ${CLAUDE_PROJECT_DIR:-.}/workspace/sentinel/sentinel.db and ${CLAUDE_PROJECT_DIR:-.}/workspace/sentinel.
 ```
+
+`${CLAUDE_PROJECT_DIR:-.}` stands for the folder where you started Claude. It keeps your home path out of the file.
+
+For this exercise, `.mcp.json` goes in the course root, because your session loads it from there. You do not need to commit it to your copy of the course. In a normal project, it goes in the root of that project, and you commit it so teammates get the same MCP setup.
+
+Then remove the local copies, or they hide the project ones. In a terminal in the course root, run:
+
+```
+claude mcp remove sentinel-db --scope local
+claude mcp remove sentinel-fs --scope local
+```
+
+Restart Claude Code, approve the servers from `.mcp.json` when it asks, and check `/mcp`.
 
 **`.mcp.json` is shipped with your repo.**
 
-The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading.
+The `.mcp.json` file is a shared trust surface — everyone who clones the repo gets the same MCP servers configured. That's the whole point for team setup, but it's also the risk: a PR that adds a new MCP server to `.mcp.json` is a supply-chain event. The added server can point at any URL, any command. On first use Claude Code prompts for permission, but learners trained to approve prompts fast will approve it without reading. `claude -p` shows no prompt and connects these servers without asking. Read `.mcp.json` before you run it in a repo that you did not write.
 
 Treat `.mcp.json` diffs in PRs with the same review bar as CI config changes or GitHub Actions workflow changes. Ask: what command or URL is being added, who controls it, what data does it see once connected.
 
@@ -202,20 +221,22 @@ The MCP servers you added above are local utilities -- SQLite and filesystem. Bu
 
 | Tool | What it gives you | Command |
 |------|------------------|---------|
-| GitHub | Read repos, PRs, issues -- analyze code from any repo | `claude mcp add --transport http github https://api.githubcopilot.com/mcp/` |
+| GitHub | Read repos, PRs, issues -- analyze code from any repo | `claude mcp add --transport http github https://api.githubcopilot.com/mcp/ --header "Authorization: Bearer YOUR_GITHUB_PAT"` |
 | Sentry | Surface real production errors to write tests against | `claude mcp add --transport http sentry https://mcp.sentry.dev/mcp` |
 | Linear | Connect Sentinel findings to Linear issues | `claude mcp add --transport http linear https://mcp.linear.app/mcp` |
-| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport sse atlassian https://mcp.atlassian.com/v1/sse` |
+| Jira / Confluence | Track issues, search docs from inside Claude | `claude mcp add --transport http atlassian https://mcp.atlassian.com/v1/mcp` |
 
 Notice the `--transport http` flag -- that is how you connect to remote cloud servers (as opposed to `--transport stdio` for local servers like SQLite).
+
+The GitHub server needs a personal access token. First create a fine-grained token in your [GitHub token settings](https://github.com/settings/personal-access-tokens), then put it in place of `YOUR_GITHUB_PAT` when you run the command in your terminal. Do not paste the token into the chat or into `.mcp.json`. The command stores it in `~/.claude.json`, so do not share that file.
 
 If you want the server available across all your projects, add `--scope user`:
 
 ```
-claude mcp add --transport http github --scope user https://api.githubcopilot.com/mcp/
+claude mcp add --transport http github --scope user https://api.githubcopilot.com/mcp/ --header "Authorization: Bearer YOUR_GITHUB_PAT"
 ```
 
-After adding, run `/mcp` to authenticate and verify the connection. Then try it out:
+After adding, start a new session and run `/mcp` to verify the connection. Sign in there if the server asks for it. GitHub uses the token, so it needs no sign-in. Then try it out:
 
 Try something like:
 
@@ -246,9 +267,9 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 ```json
 {
   "mcpServers": {
-    "sqlite": {
-      "command": "uvx",
-      "args": ["mcp-server-sqlite", "--db-path", "sentinel.db"],
+    "sentinel-db": {
+      "command": "npx",
+      "args": ["-y", "mcp-sqlite@1.0.9", "${CLAUDE_PROJECT_DIR:-.}/workspace/sentinel/sentinel.db"],
       "alwaysLoad": true
     }
   }
@@ -257,7 +278,7 @@ By default, MCP tools are lazy-loaded through tool-search to keep your context l
 
 Use it for small, frequently-needed servers (the analyzer's SQLite store, a project-specific scanner) where the lazy-load round-trip is wasted overhead. Avoid it for servers with dozens of tools -- the tool descriptions count against your context window even when unused.
 
-> **STOP** -- Pick one of your MCP servers, add `"alwaysLoad": true` to it in `.mcp.json`, restart Claude Code, and confirm via `/mcp` that its tools are loaded immediately.
+> **STOP** -- Add `"alwaysLoad": true` to the `sentinel-db` entry in `.mcp.json` and restart Claude Code. Check `/mcp`: the server must be connected. Then run `/context all`: it must not label the tools of this server `(deferred)` or `(loaded on-demand)`.
 
 ### 6.12 MCP polish: tool counts, channels-with-API, reserved names
 
@@ -267,7 +288,7 @@ Three small MCP changes since v2.1.122:
 
 **`--channels` works with API-key auth** (v2.1.128). Previously OAuth-only. Now also works with `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`. Console organizations with managed settings must explicitly set `channelsEnabled: true`; consumer/individual API-key users get it automatically.
 
-**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. The name is reserved for the workspace channel feature.
+**`workspace` is now a reserved server name** (v2.1.128). If you have a server named `workspace` in `.mcp.json` or your settings, rename it -- it'll be skipped at startup with a warning. Claude Code reserves the names of its built-in servers, for example `workspace` and `computer-use`.
 
 > **STOP** -- Run `/mcp` and check that your servers show tool counts. If any show 0 tools (legitimately), or "connected · tools fetch failed", that's a misconfiguration to investigate.
 
@@ -275,11 +296,11 @@ Three small MCP changes since v2.1.122:
 
 Two v2.1.139 MCP conveniences:
 
-**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
+**`CLAUDE_PROJECT_DIR` reaches stdio servers.** MCP stdio servers now get `CLAUDE_PROJECT_DIR` in their environment (matching hooks), and plugin MCP configs can use `${CLAUDE_PROJECT_DIR}` in `command`/`args`. In `.mcp.json`, write it with a default, as you did above: `${CLAUDE_PROJECT_DIR:-.}`. A server can resolve project-relative paths no matter what directory Claude is in -- this complements `${CLAUDE_PLUGIN_ROOT}`, which points at the plugin directory.
 
 **`/mcp` Reconnect hot-reloads `.mcp.json`.** The Reconnect action now re-reads `.mcp.json` before reconnecting, so config edits apply without restarting the session. A failed reconnect now shows the HTTP status and URL instead of a generic error.
 
-> **STOP** -- Edit a server entry in your `.mcp.json` (for example, change an env var or arg), then use `/mcp` -> Reconnect and confirm the change took effect without restarting Claude Code.
+> **STOP** -- In the `sentinel-db` entry of your `.mcp.json`, change `sentinel.db` to `sentinel-test.db`. Use `/mcp` -> `sentinel-db` -> Reconnect, then ask Claude to list the tables: the test database has none. Change the name back, reconnect again, and delete `sentinel-test.db`. If the change does not show, restart Claude Code.
 
 ### Checkpoint
 
@@ -288,7 +309,7 @@ Your analyzer now has a real database backing it. Claude can query scan results,
 - [ ] SQLite MCP server is connected (verify with `/mcp`)
 - [ ] Filesystem MCP server is connected
 - [ ] Database tables exist for scan_results, issues, and coverage
-- [ ] `.mcp.json` exists in the project root with server configurations
+- [ ] `.mcp.json` exists in the course root with both servers, and the local copies are removed
 - [ ] `/coverage-trend` skill works and queries the SQLite database
 - [ ] You understand the three MCP scopes (local, project, user)
 - [ ] Understand MCP elicitation and channels
