@@ -23,6 +23,8 @@ PermissionRequest hooks, continuous learning
 >
 > See the [glossary](../../../GLOSSARY.md) for related terms.
 
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/settings.json`, `.claude/skills/` and `.claude/agents/` from that folder. Your program is in `workspace/forge-toolkit/` and has its own git repository, so the commands and prompts name that path. If you started Claude inside the project folder, remove `workspace/forge-toolkit/` from the paths. In the git commands, remove the complete `-C workspace/forge-toolkit`.
+
 ### 10.1 Git Worktrees for Parallel Development
 
 <!-- guide-only -->
@@ -32,49 +34,91 @@ PermissionRequest hooks, continuous learning
 Git worktrees let you work on multiple branches simultaneously without
 switching. Each worktree is a separate directory pointing to the same repo.
 
-Create two worktrees for parallel feature development. You can use the manual approach or the `--worktree` (`-w`) shortcut:
+Create two worktrees for parallel feature development. You can use the manual approach or the `--worktree` (`-w`) shortcut.
+
+Commit your work in the program first: a worktree has only committed files. `git -C workspace/forge-toolkit` runs git in the repository of your program, and the `../` path starts at that folder.
+
+Manual approach: `-b` creates the branch at the same time as the worktree. Run the commands one at a time:
 
 ```
-# Manual approach -- `-b` creates the branch at the same time as the worktree:
-! git worktree add -b feature/api ../forge-api
-! git worktree add -b feature/export ../forge-export
-
-# Or the shortcut -- launches Claude in a new worktree automatically:
-claude -w
+! git -C workspace/forge-toolkit worktree add -b feature/api ../forge-api
 ```
 
-Hook into `WorktreeCreate` and `WorktreeRemove` events to automate setup and teardown (installing deps, copying env files, cleaning up).
+```
+! git -C workspace/forge-toolkit worktree add -b feature/export ../forge-export
+```
+
+**Or use the shortcut.** Claude Code can make the worktree itself. Run it in a second terminal, in the program folder. In the course root it makes a worktree of the course.
+
+```
+cd workspace/forge-toolkit
+claude -w my-feature
+```
+
+This creates `.claude/worktrees/my-feature/` in the program folder, on the branch `worktree-my-feature`. If you never started Claude in that folder, run `claude` there once and accept the trust dialog. Add `.claude/worktrees/` to the `.gitignore` of the program. When you exit, Claude Code removes a worktree without changes, or asks if you want to keep it. If you choose to remove it, its branch and all work in it are deleted. The next steps use the two manual worktrees.
+
+To copy ignored files such as `.env` into the worktrees that Claude Code creates, list them in a `.worktreeinclude` file in the root of the program. A file that `.gitignore` does not cover is not copied. Use a `WorktreeCreate` hook only to replace how a worktree is created: the hook must create the directory itself and return its path.
 
 Now you have three directories:
-- `forge-toolkit/` -- main branch
-- `../forge-api/` -- feature/api branch
-- `../forge-export/` -- feature/export branch
+- `workspace/forge-toolkit/` -- main branch
+- `workspace/forge-api/` -- feature/api branch
+- `workspace/forge-export/` -- feature/export branch
 
 ### 10.2 Run Parallel Claude Instances
 
-Open separate terminals. Share a task list across both:
+Open two terminals in the course root. Share a task list across both:
 
 ```
 # Terminal 1:
-cd ../forge-api && CLAUDE_CODE_TASK_LIST_ID=forge-parallel claude
+cd workspace/forge-api && CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=forge-parallel claude
 
 # Terminal 2:
-cd ../forge-export && CLAUDE_CODE_TASK_LIST_ID=forge-parallel claude
+cd workspace/forge-export && CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=forge-parallel claude
 ```
+
+Current models have the task tools only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Set both variables in both terminals. In PowerShell, set each variable first, for example `$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"`, and then run `claude`.
+
+Start each session in its worktree folder. Claude Code loads the `.claude/` files of that folder, so the skills, agents and hooks of the course root are not active there. The worktree has the committed files of your program, with its `CLAUDE.md` and rules. It has no installed dependencies and no ignored files. If your program needs dependencies, first ask Claude to install them there.
 
 In Terminal 1, create tasks for the API feature (design routes, implement
 server, write tests -- with dependencies). In Terminal 2, create tasks for
 the export feature (design formats, implement exporters, write tests).
 
-Both sessions see all tasks. When one completes a task, the other is notified.
+Both sessions see all tasks. When one completes a task, the other sees the new status.
 
 **STOP -- What you just did:** You set up parallel development with two Claude instances sharing a task list via `CLAUDE_CODE_TASK_LIST_ID`. Each instance works in its own worktree on its own feature branch, but they can see each other's task progress. This is the most advanced workflow pattern in Claude Code -- it lets you multiply your throughput by running independent features in parallel. When one session completes a task that unblocks work in the other session, both see the update.
 
 **Quick check before continuing:**
-- [ ] Two worktree directories exist (`forge-api/` and `forge-export/`)
+- [ ] Two worktree directories exist (`workspace/forge-api/` and `workspace/forge-export/`)
 - [ ] Each has its own Claude Code session running
 - [ ] Both sessions see the same shared task list
 - [ ] Tasks created in one session appear in the other
+
+**Remove the worktrees** when both features are finished. Commit in each worktree and in `workspace/forge-toolkit`, close both worktree sessions, and check that `workspace/forge-toolkit` is on your main branch. Then merge the branches and remove the folders. Run the commands one at a time. If a merge has a conflict, ask Claude to resolve it with you before you continue:
+
+```
+! git -C workspace/forge-toolkit merge feature/api
+```
+
+```
+! git -C workspace/forge-toolkit merge feature/export
+```
+
+```
+! git -C workspace/forge-toolkit worktree remove ../forge-api
+```
+
+```
+! git -C workspace/forge-toolkit worktree remove ../forge-export
+```
+
+Then delete the merged branches:
+
+```
+! git -C workspace/forge-toolkit branch -d feature/api feature/export
+```
+
+If you kept the worktree `my-feature`, merge its work first if you want to keep it. Then remove it with `! git -C workspace/forge-toolkit worktree remove .claude/worktrees/my-feature`, and delete its branch with `! git -C workspace/forge-toolkit branch -d worktree-my-feature`. If you do not want its work, git can refuse both commands. Then use `worktree remove --force` and `branch -D` in them. They delete the work permanently.
 
 ### 10.3 Agent Teams
 
@@ -84,21 +128,29 @@ Both sessions see all tasks. When one completes a task, the other is notified.
 
 Agent teams are experimental. Enable them:
 
+```json
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}
 ```
-! claude config set experiments.agentTeams true
-```
+
+Add this `env` block to `.claude/settings.local.json` in the folder where you started Claude. If the file has other settings, keep them. Then restart Claude Code there: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` gives the team a shared task list on current models. Without it, teammates coordinate by messages only. If your teammates open in split panes, the variable does not reach them. Then start with `claude --settings '{"env":{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}}'` instead. Each teammate is a separate Claude instance, so a team uses many more tokens than one session.
 
 Tell Claude to create a team:
 
-"Create an agent team to improve the forge toolkit. One teammate reviews the search system for edge cases, another adds missing export formats, and a third writes integration tests. They should coordinate through shared tasks."
+"Create an agent team to improve the forge toolkit in workspace/forge-toolkit. One teammate reviews the search system for edge cases, another adds missing export formats, and a third writes integration tests. They should coordinate through shared tasks."
 
-Observe the team in action: Claude creates teammates, they pick up tasks, message each other, and report back. You can watch via the task list and message notifications. Use `Shift+Down` to navigate between teammates.
+Observe the team in action: Claude creates teammates, they pick up tasks, message each other, and report back. You can watch via the task list and message notifications. Use the up and down arrow keys in the agent panel to select a teammate, then press Enter to open it.
 
 Agent Teams also works on Bedrock, Vertex, and Foundry API providers -- not just the direct Anthropic API.
 
-**Subagents vs agent teams:** Subagents report back to you only -- they cannot communicate with each other. Agent teams message peer-to-peer and share a task list. Use subagents for focused delegation, agent teams for collaborative work requiring coordination.
+**Subagents vs agent teams:** By default, a subagent reports to whoever started it. Agent teams are designed for work in which the members send messages to each other and share a task list. Use subagents for focused delegation, agent teams for collaborative work requiring coordination.
 
 **STOP -- What you just did:** You let Claude orchestrate a team of agents instead of managing parallel sessions yourself. Agent teams automate the `CLAUDE_CODE_TASK_LIST_ID` pattern you used in 10.2 -- same idea, but Claude handles the spawning, assignment, and messaging. This is experimental: no session resume for teams, no nested teams, and coordination overhead makes it best for tasks with real interdependencies.
+
+**Remove it:** ask Claude to shut down the teammates. Then delete the `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` line from `.claude/settings.local.json` (or the complete `env` block, if it has nothing else) and restart Claude Code. While the variable is set, Claude can start teammates also when you did not ask for a team.
 
 ### 10.4 Plugin Creation
 
@@ -108,9 +160,9 @@ Agent Teams also works on Bedrock, Vertex, and Foundry API providers -- not just
 
 Package everything you have built into a reusable plugin. Describe to Claude what you want to include and let it figure out the plugin structure.
 
-"Package my forge toolkit into a reusable plugin called knowledge-base-plugin. Include the add-item, search, daily-summary, and backup skills, the search, format, and review agents, and extract the relevant hooks into plugin format. Create a plugin.json manifest with name and version."
+"Package my forge toolkit into a reusable plugin called knowledge-base-plugin in workspace/knowledge-base-plugin. Include the add-item, search, daily-summary, and backup skills, the search, format, and review agents, and extract the hooks that are in .claude/settings.json now into hooks/hooks.json. Leave out the skills and scripts that came with the course, and the five course hooks that run welcome.js, check-updates.js, learner-context.js, learner-streak-check.js and observe-interaction.js. Copy the scripts of these hooks from .claude/hooks/ and .claude/scripts/ into scripts/ in the plugin and use ${CLAUDE_PLUGIN_ROOT} for their paths in hooks/hooks.json. Do not change or delete the originals. Create a .claude-plugin/plugin.json manifest with name and version."
 
-Plugins can also ship a `settings.json` for default configuration (hooks, permissions, etc.) and can be distributed via the npm registry for easy sharing.
+You can share a plugin as a folder or a `.zip` file, or list it in a marketplace. A marketplace entry can point to a git repository or an npm package.
 
 Claude may ask about which hooks to include or how to handle project-specific paths. The directory layout must be:
 
@@ -120,25 +172,30 @@ knowledge-base-plugin/
   skills/                       <-- at root, NOT inside .claude-plugin/
   agents/
   hooks/hooks.json
+  scripts/                      <-- the scripts that the hooks run
 ```
+
+The hooks are your own hooks from Modules 5, 7 and 9. A plugin ignores `hooks`, `mcpServers`, `permissionMode` and `initialPrompt` in the frontmatter of its agents. An agent that uses these fields works differently inside the plugin, so keep the original in `.claude/agents/`.
 
 ### 10.5 Test the Plugin
 
-Test your plugin locally:
+Test your plugin locally. In a second terminal, in the course root:
 
 ```
-claude --plugin-dir ./knowledge-base-plugin
+claude --plugin-dir ./workspace/knowledge-base-plugin
 ```
 
 Verify everything works:
-- Skills invoke correctly: `/knowledge-base:add-item`, `/knowledge-base:search`
-- Agents appear in `/agents`
+- Skills invoke correctly: `/knowledge-base-plugin:add-item`, `/knowledge-base-plugin:search`
+- Agents work under their new name: ask Claude to use the `knowledge-base-plugin:search-agent` agent
 - Hooks fire as expected
 
 Note the namespacing: plugin skills are prefixed with the plugin name to
 prevent conflicts.
 
-**STOP -- What you just did:** You packaged your forge toolkit's skills, agents, and hooks into a standalone plugin with a manifest file. The plugin can be loaded into any project with `--plugin-dir`, and all skills are automatically namespaced (e.g., `/knowledge-base:add-item`) to prevent conflicts with the host project's own skills. This is how you share Claude Code customizations across projects and teams.
+**The hooks run two times in this test.** Hooks have no namespace. A hook that is in your project settings and also in the plugin runs once from each place, so a prompt-based hook makes two model calls. This is normal here. The plugin loads only in a session that you start with `--plugin-dir`, so close this session when the test is done. If you install the plugin for permanent use later, delete the copied hooks from `.claude/settings.json` and leave the course hooks there.
+
+**STOP -- What you just did:** You packaged your forge toolkit's skills, agents, and hooks into a standalone plugin with a manifest file. The plugin can be loaded into any project with `--plugin-dir`, and all skills are automatically namespaced (e.g., `/knowledge-base-plugin:add-item`) to prevent conflicts with the host project's own skills. This is how you share Claude Code customizations across projects and teams.
 
 Ready to build an evaluation suite for your skills and agents?
 
@@ -150,7 +207,9 @@ Ready to build an evaluation suite for your skills and agents?
 
 Describe to Claude the test cases you want for each skill and agent. Think about what "correct behavior" looks like for each one -- both the happy path and the failure cases.
 
-"Create an evaluation suite for the forge toolkit. I want test cases for each skill and agent with defined inputs, expected outputs, and scoring criteria. For add-item: test with a valid note, an empty title, and missing fields. For the search agent: test exact title match, tag search, and no-results behavior. For the review agent: test with an incomplete item and duplicates. Write a script that runs each test and reports pass/fail."
+"Create an evaluation suite for the forge toolkit. I want test cases for each skill and agent with defined inputs, expected outputs, and scoring criteria. For add-item: test with a valid note, an empty title, and missing fields. For the search agent: test exact title match, tag search, and no-results behavior. For the review agent: test with an incomplete item and duplicates. Put everything in workspace/forge-toolkit/eval/. Write a script that runs each test and reports pass/fail. Then tell me the one command that runs it from the course root."
+
+Each skill or agent test starts `claude -p`, so each run of the suite uses your plan or API credit. Tell Claude to use `--permission-mode manual` in the script and never a bypass flag. In such a run nobody can answer a prompt, so a call that needs one is denied. The `add-item` test with a valid note must run `forge add`, so it needs an approval for that command. Tell Claude to add `--allowedTools "Bash(forge add note *)"` to that test only. If your program starts with a different command, use that command in the rule. The script must start `claude -p` in the course root, because the skills load from there, and it must delete the test note afterwards. Never list `Bash` without a command. Read the script before you approve its command automatically in 10.7.
 
 Claude may ask about how strict the scoring should be or what counts as "close enough." These are your standards -- discuss them.
 
@@ -161,20 +220,41 @@ Shall we set up auto-approval hooks for eval runs?
 ### 10.7 PermissionRequest Hooks for Eval Automation
 
 <!-- guide-only -->
-**Why this step:** Running evaluations means invoking many tool calls in rapid succession. Without auto-approval, you would have to manually confirm every Read, Grep, and Bash command -- dozens of permission prompts that slow everything down. PermissionRequest hooks let you auto-approve safe operations during eval while keeping the safety prompts during normal development.
+**Why this step:** Running evaluations means invoking many tool calls in rapid succession. In manual mode, you confirm each run of the eval script by hand. A PermissionRequest hook can approve this one command during eval and keep the prompts for everything else.
 <!-- /guide-only -->
 
-During evaluation, auto-approve safe operations to avoid prompt fatigue. Ask Claude to set up the auto-approval hook in your local settings (not the shared project settings).
+During evaluation, auto-approve the eval command to avoid prompt fatigue. `Read`, `Grep` and `Glob` do not need this: they do not prompt inside your working folder.
 
-"Add a PermissionRequest hook to .claude/settings.local.json that auto-approves Read, Grep, Glob, and forge commands during evaluation. Use a matcher for those specific tools and output a decision with behavior: allow. Keep it in settings.local.json since this is a personal workflow choice."
+The hook runs only when Claude Code is about to ask you. So use manual mode for this step: the indicator under the input box must show `manual mode on`. If not, start a session with `claude --permission-mode manual`. In auto mode a classifier decides, most prompts never appear, and the hook has nothing to answer.
 
-**STOP -- What you just did:** You used a PermissionRequest hook to auto-approve safe operations (Read, Grep, Glob, and forge commands) during evaluation. Notice this hook lives in `settings.local.json` -- not committed to version control -- because auto-approval is a personal workflow choice, not a team policy. This is a good example of the local vs. project settings distinction: safety-reducing configurations stay local.
+**This hook approves commands without you.** A mistake in the script approves a dangerous command. For example, a script that checks only the start of the command also approves `<your eval command> && rm -rf ~`. Read the script before you test it.
+
+Ask Claude to set up the auto-approval hook in your local settings (not the shared project settings). Replace `<your eval command>` with the exact command from 10.6.
+
+```
+Add a PermissionRequest hook with the matcher "Bash" to .claude/settings.local.json, because this is a personal workflow choice. Create the script at .claude/scripts/auto-approve.sh. It reads tool_input.command from the JSON on stdin. If the command contains a backtick, $(, < or >, it prints nothing and exits 0. Otherwise it splits the command at &&, ||, ;, |, & and newlines and trims the spaces. Only if every part is exactly equal to an entry of this list, it prints {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}:
+- <your eval command>
+In all other cases it prints nothing and exits 0, so that I get the normal prompt. Compare complete parts, never only the start of the command.
+```
+
+If your eval command contains `&&`, put each part on its own line of the list. The hook approves the text of the command. It does not check the folder or the content of the script that it runs.
+
+Test both paths:
+
+1. Ask Claude to run exactly `<your eval command>`. It must run without a prompt. If a prompt appears, compare the command in the prompt with the list in the script.
+2. Ask Claude to run exactly `<your eval command> && touch workspace/forge-toolkit/hook-test.txt`. A prompt must appear, because `touch` is not in the list. Answer no.
+
+If you chose "don't ask again" for one of these commands before, a rule in `.claude/settings.local.json` already approves it and the hook does not run.
+
+**STOP -- What you just did:** You used a PermissionRequest hook to auto-approve one exact command during evaluation. Notice this hook lives in `settings.local.json` -- not committed to version control -- because auto-approval is a personal workflow choice, not a team policy. This is a good example of the local vs. project settings distinction: safety-reducing configurations stay local.
+
+**Remove it:** an automatic approval must not stay active by accident. Delete the `PermissionRequest` entry from `hooks` in `.claude/settings.local.json` and delete `.claude/scripts/auto-approve.sh`. Leave the other entries.
 
 **Quick check before continuing:**
 - [ ] Your plugin loads with `--plugin-dir` and skills work with namespace prefix
 - [ ] Evaluation suite exists with test cases for skills and agents
-- [ ] PermissionRequest hook auto-approves safe operations during eval
-- [ ] The auto-approval hook is in `settings.local.json`, not `settings.json`
+- [ ] The PermissionRequest hook approved the exact eval command, and a command with an extra part still prompted
+- [ ] You removed the hook from `settings.local.json` and deleted its script
 
 ### 10.8 Continuous Learning
 
@@ -184,7 +264,7 @@ During evaluation, auto-approve safe operations to avoid prompt fatigue. Ask Cla
 
 Reflect on the full project and have a conversation with Claude about what you have learned. Ask it to review your configuration and suggest improvements based on how things actually worked.
 
-"Review our CLAUDE.md, rules, skills, agents, and hooks. What patterns worked well? What should we refine? Are there edge cases we missed or descriptions that could be clearer? Help me update everything based on what we've learned building this project."
+"Review CLAUDE.md and .claude/rules/ in workspace/forge-toolkit, and our skills, agents, and hooks in .claude/. What patterns worked well? What should we refine? Are there edge cases we missed or descriptions that could be clearer? Help me update everything based on what we've learned building this project."
 
 This is the continuous learning cycle: build, reflect, refine, repeat.
 
@@ -204,7 +284,7 @@ The plugin system has expanded significantly. Explore these additions:
 - **`pluginTrustMessage`** (v2.1.69) — managed setting for org-specific plugin trust context
 - **`CLAUDE_CODE_PLUGIN_SEED_DIR`** (v2.1.79) — now supports multiple directories
 
-You've got this — try `claude plugin validate` on your project's plugin configuration.
+You've got this — run `! claude plugin validate ./workspace/knowledge-base-plugin` on the plugin that you built.
 
 ### 10.10 Worktrees, IDE & Remote Control
 
@@ -216,37 +296,56 @@ Final batch of updates spanning worktrees and IDE integration:
 - **`vscode://anthropic.claude-code/open`** (v2.1.72) — URI handler to open Claude Code tabs programmatically
 - **Native MCP dialog** (v2.1.70) — manage MCP servers from the VS Code chat panel
 - **Spark icon** (v2.1.70) — activity bar icon listing all sessions
-- **Deprecated `/output-style`** (v2.1.73) — use `/config` instead
+- **`/output-style <style>`** (v2.1.269) — list the output styles or switch to one, for example `/output-style concise`. The choice is saved as `outputStyle` in `.claude/settings.local.json`. To undo it, delete that line
 
 No hints needed — explore what's relevant to your workflow. Go build it.
 
 ### 10.13 Plugin Configuration & Sensitive Storage
 
-Plugins can now define user-facing configuration schemas in their manifest using `userConfig`. When a user enables the plugin, they are prompted for configuration values. Fields marked with `sensitive: true` are stored securely -- in the macOS keychain or a protected credentials file on other platforms.
+Plugins can now define user-facing configuration schemas in their manifest using `userConfig`. When a user enables the plugin in `/plugin`, a dialog asks for the values. Fields marked with `sensitive: true` go to the macOS keychain, or to `~/.claude/.credentials.json` on other platforms, and not to `settings.json`.
 
-If you created a plugin earlier in this module, try adding a `userConfig` section to its manifest with at least one sensitive field (like an API key or token). Enable the plugin and observe how it prompts for configuration. Check that the sensitive value is not visible in the manifest file itself.
+Add a `userConfig` section with one sensitive field to the `plugin.json` of the plugin that you built:
 
-### 10.14 /ultrareview cloud multi-agent review (v2.1.111)
+```json
+{
+  "userConfig": {
+    "demo_token": {
+      "type": "string",
+      "title": "Demo token",
+      "description": "A test value, not a real token",
+      "sensitive": true
+    }
+  }
+}
+```
 
-New: `/ultrareview` runs a comprehensive multi-agent code review in the cloud. It invokes multiple specialized reviewers in parallel (security, types, tests, architecture, etc.), aggregates their findings, and returns a structured report.
+Start Claude with the plugin (`claude --plugin-dir ./workspace/knowledge-base-plugin`). With `--plugin-dir` the dialog does not open by itself: run `/plugin configure knowledge-base-plugin`. Type a fake value, never a real key. The dialog masks it. Check that the value is not in `plugin.json`.
+
+**Remove it:** delete the `userConfig` section from `plugin.json`. If `~/.claude/settings.json` has an entry for the plugin under `pluginConfigs`, delete that entry. The fake value can stay in the credential store.
+
+### 10.14 `/code-review ultra`: cloud multi-agent review (optional)
+
+**This step is optional and it can cost money.** Pro, Max and Ultra accounts get three free runs in total. After that, a run typically costs $5 to $25 in usage credits, not from your plan. Team and Enterprise accounts have no free runs. A run that you stop early also counts.
+
+`/code-review ultra` (alias: `/ultrareview`) runs a multi-agent code review in the cloud. Several reviewer agents look for bugs in parallel, and each reported finding is reproduced and verified. `/code-review` without `ultra` runs on your machine and uses your normal plan.
 
 **When to reach for it:** before shipping a major PR or touching a sensitive area (auth, payments, webhooks). Slower and costlier than a local review — reserve for high-stakes changes.
 
-**When to skip:** routine work, or anywhere your `code-reviewer` / `security-reviewer` subagents already do the job locally.
+**When to skip:** routine work, or anywhere a local `/code-review` or your own review subagents already do the job.
 
-Try it on one of your worktree branches. Compare the findings to what your local review flow caught.
+If you want to try it, start Claude in your program folder (`cd workspace/forge-toolkit`), on a branch with changes that are not merged yet. The command reviews the repository of the folder where it runs and uploads it to the cloud. The review includes your uncommitted changes, so remove secrets first. First run `/code-review` for the local result. Then run `/code-review ultra`, and read the scope and the price in the dialog before you confirm. Compare the findings. If you do not want to spend a run, stop after the local review.
 
-### 10.15 Plugin ecosystem updates (v2.1.115 – v2.1.119)
+### 10.15 Plugin ecosystem updates (v2.1.118 – v2.1.119)
 
 A burst of plugin-layer polish worth skimming:
 
-- **Themes ship via plugins.** A plugin can include a `themes/` directory; every theme in there shows up in `/theme` once the plugin is enabled (v2.1.115). Brand palettes become a plugin, not a settings snippet.
-- **`claude plugin tag`.** Plugin authors: this command creates a git tag for the plugin's declared version so downstream marketplaces that pin by tag can find it (v2.1.115).
+- **Themes ship via plugins.** A plugin can include a `themes/` directory; every theme in there shows up in `/theme` once the plugin is enabled (v2.1.118). Brand palettes become a plugin, not a settings snippet.
+- **`claude plugin tag`.** Plugin authors: this command creates a git tag for the plugin's declared version so downstream marketplaces that pin by tag can find it (v2.1.118).
 - **Auto-install missing dependencies.** `/reload-plugins` (v2.1.116), `plugin install` (v2.1.117), and `claude plugin marketplace add` (v2.1.117) all now auto-resolve missing deps instead of erroring. Dependency errors distinguish "declared but not installed" from other failure modes. Plugins pinned by another plugin's version constraint auto-update when that constraint changes (v2.1.119).
-- **Plugin skip reasons in `/doctor`** (v2.1.115). If a plugin is disabled, incompatible, or waiting on an unmet dep, `/doctor` now tells you which.
-- **`prUrlTemplate` setting** (v2.1.119). Custom code-review URLs for internal forges. Example: `"prUrlTemplate": "https://code.mycorp.internal/{repo}/mr/{n}"` rewrites `owner/repo#42` shorthand links to open your internal GitLab instead of github.com.
+- **Why a plugin did not load.** The **Errors** tab in `/plugin` lists what failed to load and why. In a terminal, `claude plugin list` shows the status or the load error of each plugin.
+- **`prUrlTemplate` setting** (v2.1.119). Custom code-review URLs for internal tools. Example: `"prUrlTemplate": "https://reviews.example.com/{owner}/{repo}/pull/{number}"`. It changes only the PR links that Claude Code draws, in the footer badge and in tool results. A PR number that Claude writes in a message, such as `#123`, stays as it is.
 - **Managed-settings enforcement.** `blockedMarketplaces` and `strictKnownMarketplaces` are enforced at plugin install time (v2.1.117); `blockedMarketplaces` now correctly honors both `hostPattern` and `pathPattern` (v2.1.119).
-- **`DISABLE_UPDATES`** (v2.1.115). Env var that blocks *every* update path — `claude update`, background checks, plugin auto-updates. Stricter than `CLAUDE_CODE_DISABLE_AUTOUPDATER` (which only blocks automatic upgrades).
+- **`DISABLE_UPDATES`** (v2.1.118). Env var that blocks all updates, including manual `claude update` and `claude install`. Stricter than `DISABLE_AUTOUPDATER`, which blocks only the automatic updates.
 
 None of this requires action. Surface-level awareness so when you hit a weird plugin state, you know where to look.
 
@@ -254,7 +353,7 @@ None of this requires action. Surface-level awareness so when you hit a weird pl
 
 Two non-interactive CLI subcommands worth knowing for scripted workflows.
 
-**`claude ultrareview [target]`** (v2.1.120). Runs `/ultrareview` from the shell -- useful in CI, pre-merge scripts, or wrapper tools. `[target]` defaults to the current branch's diff against the default branch; pass a PR number (`1234`) or a branch (`origin/main`) to scope the review elsewhere. `--json` prints the raw findings payload for downstream tooling. Exit codes: `0` = completed, `1` = failed or timed out, `130` = Ctrl-C.
+**`claude ultrareview [target]`** (v2.1.120). Runs `/code-review ultra` from the shell -- useful in CI, pre-merge scripts, or wrapper tools. It bills in the same way as 10.14, and it does not stop to ask you about the cost. `[target]` defaults to the current branch's diff against the default branch; pass a PR number (`1234`) to review that PR, or a base branch (`origin/main`) to compare against it. `--json` prints the raw findings payload for downstream tooling. Exit codes: `0` = completed, `1` = failed or timed out, `130` = Ctrl-C.
 
 **`claude plugin prune`** (v2.1.121). Removes auto-installed plugin dependencies that no other plugin requires -- useful after uninstalling a plugin or refactoring your plugin set. Pair with `--dry-run` first to preview, then re-run to apply. The companion `plugin uninstall <name> --prune` cascades cleanup in one command instead of two.
 
@@ -264,14 +363,16 @@ Skim the changelog for both -- you'll find them when you need them.
 
 `worktree.baseRef` (v2.1.133) controls which ref new worktrees branch from:
 
-- `"fresh"` (default) -- branch from `origin/<default-branch>`. Drops local unpushed commits. Best for clean isolation.
-- `"head"` -- branch from local HEAD. Preserves uncommitted changes and unpushed commits. Best when subagents need in-progress work.
+- `"fresh"` (default) -- branch from `origin/<default-branch>`. The worktree does not have your unpushed commits. Best for clean isolation. If the repository has no remote, Claude Code uses your local `HEAD`.
+- `"head"` -- branch from your local `HEAD`, with your unpushed commits. Best when subagents need in-progress work. Commit that work first: uncommitted changes stay in the original checkout.
 
 Affects `claude --worktree`, the `EnterWorktree` tool, and subagent worktrees with `isolation: worktree`.
 
 ```json
 { "worktree": { "baseRef": "head" } }
 ```
+
+This is an example to read. You do not need to add it. If you try it, delete the `worktree` block from your settings file afterwards.
 
 History: between v2.1.128 and v2.1.132, `EnterWorktree` defaulted to `head`. v2.1.133 reverted to `fresh` -- if you depended on the old behavior (or your subagents are dropping unpushed work), opt in with `worktree.baseRef: "head"`.
 
@@ -281,7 +382,7 @@ Three ways to load a plugin without registering it (all session-scoped):
 
 - `--plugin-dir <path>` -- local directory
 - `--plugin-dir <path/to/file.zip>` -- local zip archive (v2.1.128)
-- `--plugin-url <url>` -- remote zip archive (v2.1.129)
+- `--plugin-url <url>` -- remote zip archive (v2.1.129). A plugin can run code with your user rights: use only archives that you control or trust
 
 Useful for trying a plugin without committing to user/project settings or a marketplace.
 
@@ -291,7 +392,7 @@ Plugin manifest update (v2.1.129): declare experimental component types (`themes
 {
   "experimental": {
     "themes": ["./themes/dark.json"],
-    "monitors": ["./monitors/build.js"]
+    "monitors": "./monitors/monitors.json"
   }
 }
 ```
@@ -304,15 +405,15 @@ You made it. A complete toolkit, built from scratch, using every major Claude Co
 - [ ] Ran two Claude instances with a shared task list
 - [ ] Both instances could see and update the same tasks
 - [ ] (Experimental) Created an agent team with 2-3 teammates
-- [ ] Teammates communicated and coordinated through shared tasks
+- [ ] Teammates communicated and coordinated through messages and shared tasks, then you turned agent teams off
 - [ ] Plugin created with manifest, skills, agents, and hooks
 - [ ] Plugin tested with `--plugin-dir` and skills work with namespace prefix
 - [ ] Evaluation suite exists with test specs for skills and agents
-- [ ] PermissionRequest hook auto-approves safe operations during eval
+- [ ] Tested a PermissionRequest hook that approves only the exact eval command, then removed it
 - [ ] CLAUDE.md and rules updated with lessons learned from the project
 - [ ] Explored plugin ecosystem updates (validate, reload, settings source)
 - [ ] Reviewed worktree and IDE/Remote Control additions
-- [ ] Tested plugin `userConfig` with a sensitive field
+- [ ] Tested plugin `userConfig` with a sensitive field and a fake value
 
 ---
 
@@ -343,10 +444,10 @@ Confirm you have touched every major Claude Code feature across all 10 modules:
 - [ ] Agent teams (experimental) -- created a team, observed messaging and task coordination
 - [ ] Plugins -- manifest, skills, agents, hooks, `--plugin-dir`
 - [ ] Evaluation -- test specs for skills and agents
-- [ ] PermissionRequest hooks -- auto-approval for eval automation
+- [ ] PermissionRequest hooks -- tested an auto-approval for one exact command, then removed it
 - [ ] Continuous learning -- updated CLAUDE.md with project insights
 - [ ] Skimmed the plugin-ecosystem updates (themes via plugins, `prUrlTemplate`, `DISABLE_UPDATES`, deps auto-install)
-- [ ] Know that `claude ultrareview` and `claude plugin prune` exist for scripted workflows
+- [ ] Know that `claude ultrareview` (billed after the free runs) and `claude plugin prune` exist for scripted workflows
 - [ ] Know what `worktree.baseRef` does and which mode keeps unpushed commits in new worktrees
 - [ ] Know the three ways to load a plugin without registering it (`--plugin-dir` directory, `--plugin-dir` zip, `--plugin-url`)
 
@@ -382,8 +483,8 @@ or lesson, add it to your project memory. Future sessions benefit immediately.
 the script manually with sample JSON input to make sure it works. A broken
 hook can block your workflow.
 
-**Use `Ctrl+O` for debugging.** Verbose mode shows hook execution, tool calls,
-and other details that are hidden by default. Toggle it when troubleshooting.
+**Use `Ctrl+O` for debugging.** The transcript viewer shows tool calls and
+other details that are hidden by default. Toggle it when troubleshooting.
 
 **Background tasks are powerful.** Use `Ctrl+B` to background long-running
 operations (tests, builds, agents) and keep working on something else.
