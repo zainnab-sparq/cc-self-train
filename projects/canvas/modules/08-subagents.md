@@ -10,7 +10,7 @@
 <summary>What you’ll use in this module</summary>
 
 **CC features:** `.claude/agents/`, subagent frontmatter, chaining, parallel,
-background (`Ctrl+B`), resuming, `claude agents` CLI
+background, resuming, `claude agents` CLI
 
 **Persona -- Peer:** Terse guidance, point to docs, let them debug first. "Your call", "What would you do here?"
 
@@ -22,6 +22,8 @@ background (`Ctrl+B`), resuming, `claude agents` CLI
 > See the [glossary](../../../GLOSSARY.md) for related terms.
 
 **Module pacing override:** Subagents are structurally novel — the mental model (subagents report to a main conversation vs. agent teams that peer-communicate) is non-obvious even for experienced engineers. If your persona for this module would normally be Peer ("terse guidance, point to docs"), prefer Collaborator-style explanations here anyway: define each concept before using it, give one worked example per feature, and pause to verify the mental model is landing. Terseness in Module 8 is premature. Module 10 goes back to Peer/Launcher.
+
+**Which folder?** The steps in this module assume that you started Claude in the course root (`cc-self-train`). Claude Code loads `.claude/agents/` and `.claude/settings.json` from that folder. Your program is in `workspace/canvas-site/`, so the prompts name that path. If you started Claude inside the project folder, remove `workspace/canvas-site/` from the paths.
 
 ### 8.1 What Are Subagents
 
@@ -51,7 +53,7 @@ Benefits:
 Tell Claude to create an accessibility scanning agent. Describe what you want it to check and how you want the output formatted:
 
 ```
-Create an accessibility-agent in .claude/agents/. It should scan all HTML files for WCAG issues -- missing alt text, missing form labels, skipped heading levels, missing ARIA landmarks, and anything else you think is important. Use haiku model since it only needs to read and report, and limit its tools to Read, Grep, and Glob. Output should be a report grouped by severity.
+Create an accessibility-agent in .claude/agents/. It should scan all HTML files in workspace/canvas-site for WCAG issues -- missing alt text, missing form labels, skipped heading levels, missing ARIA landmarks, and anything else you think is important. Use haiku model since it only needs to read and report, and limit its tools to Read, Grep, and Glob. Output should be a report grouped by severity.
 ```
 
 Claude will create the agent file. Notice it only has read-only tools -- this agent cannot modify your files, which is intentional.
@@ -60,10 +62,10 @@ Claude will create the agent file. Notice it only has read-only tools -- this ag
 
 **Engineering value:**
 - *Entry-level:* Subagents are specialists — instead of one generalist trying to do everything, you have focused experts that each do one thing well.
-- *Mid-level:* Model selection matters for cost. A haiku-powered lint agent costs ~10x less than opus. Running 50 accessibility scans a day with haiku vs opus is the difference between $5/month and $50/month.
+- *Mid-level:* Model selection matters for cost. A small, frequent task such as a lint scan does not need your most capable model. Set `model: haiku` for it, and keep the larger models for work that needs stronger reasoning.
 - *Senior+:* This is the microservices pattern applied to AI: decompose a monolithic conversation into specialized, independently scalable agents with defined interfaces and resource constraints.
 
-**No restart needed.** New agents are available immediately — just invoke them. If Claude doesn't see your agent, mention the file with `@` or run `/compact` to refresh context.
+**No restart needed.** New agents load within a few seconds — just invoke them. If Claude cannot find your agent, restart Claude Code.
 
 Shall we create the design review agent next?
 
@@ -72,7 +74,7 @@ Shall we create the design review agent next?
 Create a design review agent focused on CSS consistency. Describe the kinds of issues you want it to catch:
 
 ```
-Create a design-agent that reviews CSS for consistency issues -- hardcoded values that should use custom properties, missing responsive breakpoints, spacing inconsistencies, missing hover/focus states. Use haiku model and read-only tools. It should output specific suggestions with code fixes.
+Create a design-agent in .claude/agents/. It should review the CSS in workspace/canvas-site for consistency issues -- hardcoded values that should use custom properties, missing responsive breakpoints, spacing inconsistencies, missing hover/focus states. Use haiku model and read-only tools. It should output specific suggestions with code fixes.
 ```
 
 ### 8.5 Create: content-agent
@@ -80,10 +82,10 @@ Create a design-agent that reviews CSS for consistency issues -- hardcoded value
 Create a content quality reviewer that checks for real-world issues like leftover placeholder text and missing SEO basics:
 
 ```
-Create a content-agent that reviews page content for quality -- leftover lorem ipsum, inconsistent tone, missing calls-to-action, SEO issues like missing meta descriptions, broken links, and placeholder images. Use sonnet model since it needs stronger reasoning for content quality, and set permissionMode to plan so it is read-only.
+Create a content-agent in .claude/agents/. It should review the page content in workspace/canvas-site for quality -- leftover lorem ipsum, inconsistent tone, missing calls-to-action, SEO issues like missing meta descriptions, broken links, and placeholder images. Use sonnet model since it needs stronger reasoning for content quality, limit its tools to Read, Grep, and Glob, and set permissionMode to plan so it is read-only.
 ```
 
-Note `permissionMode: plan` -- this agent is read-only.
+Note `permissionMode: plan` -- this agent is read-only. This works when your main session is in manual mode. In `auto` or `acceptEdits` mode, the agent runs in the mode of your main session, and only its `tools` list keeps it read-only.
 
 **STOP -- What you just did:** You created three agents with different specializations, tool access, and models. Notice the design: accessibility-agent uses haiku (cheap, fast scans), design-agent uses haiku (CSS analysis does not need heavy reasoning), and content-agent uses sonnet with `permissionMode: plan` (it needs stronger reasoning for content quality but should not modify files). Each agent is tuned for its specific job.
 
@@ -101,32 +103,34 @@ Note `permissionMode: plan` -- this agent is read-only.
 | `description` | Yes | When Claude should use this agent |
 | `tools` | No | Tools the agent can use (inherits all if omitted) |
 | `disallowedTools` | No | Tools to explicitly deny |
-| `model` | No | `sonnet`, `opus`, `haiku`, or `inherit` (default: `inherit`) |
-| `permissionMode` | No | `default`, `acceptEdits`, `dontAsk`, `bypassPermissions`, `plan` |
+| `model` | No | `sonnet`, `opus`, `haiku`, `fable`, a full model ID, or `inherit`. If omitted, the agent normally uses the model of your main conversation |
+| `permissionMode` | No | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan` |
 | `skills` | No | Skills to preload into the agent's context |
 | `hooks` | No | Lifecycle hooks scoped to this agent |
 | `maxTurns` | No | Maximum number of agentic turns before the subagent stops |
 | `mcpServers` | No | MCP servers available to this subagent (named reference or inline config) |
 | `memory` | No | Persistent memory scope: `user`, `project`, or `local`. Enables cross-session learning |
 | `isolation` | No | Set to `worktree` to run the agent in its own git worktree. Changes stay isolated from your working tree |
-| `background` | No | Set to `true` to always run the agent in the background. Good for long-running tasks that should not block |
+| `background` | No | Set to `true` to keep the agent in the background even when Claude asks to wait for it. Subagents already start in the background by default |
 
-To verify your agents from the command line without starting a session, run `claude agents`. It lists all configured agents and their metadata.
+The worktree is a new checkout of the git repository of the folder where you started Claude. It does not contain uncommitted work. If the repository has a remote, it starts from the default branch on the remote, so it does not contain unpushed commits. The course repository ignores `workspace/`, so to use `isolation: worktree` for your program, start Claude in `workspace/canvas-site`.
 
-**What about agents that talk to each other?** Subagents report back to your main conversation only -- they cannot communicate with each other. In Module 10 you will learn about **agent teams**, where multiple Claude instances share a task list and message each other directly. Subagents are for focused delegation; agent teams are for collaborative parallel work.
+To check that an agent loaded, type `@` in the prompt and look for its name, or ask Claude to list its subagents. `claude agents` opens the dashboard for background sessions (section 8.13).
+
+**What about agents that talk to each other?** By default, a subagent reports back to whoever started it, which is usually your main conversation. In Module 10 you will learn about **agent teams**, which are designed for work in which the members share a task list and send messages to each other. Subagents are for focused delegation; agent teams are for collaborative parallel work.
 
 ### 8.7 Invoke Subagents
 
 Try invoking your subagents. You can be explicit:
 
 ```
-Use the accessibility-agent to scan all HTML pages for WCAG issues.
+Use the accessibility-agent to scan all HTML pages in workspace/canvas-site for WCAG issues.
 ```
 
 Or you can just describe what you want and let Claude figure out which agent to use:
 
 ```
-Check my portfolio for accessibility problems.
+Check my portfolio in workspace/canvas-site for accessibility problems.
 ```
 
 Claude reads the agent's `description` field and matches it to your request. Try both approaches and notice whether Claude delegates automatically or handles it directly.
@@ -143,20 +147,20 @@ Claude reads the agent's `description` field and matches it to your request. Try
 Use the accessibility-agent to find all issues, then use the design-agent to suggest CSS fixes for the visual problems it found.
 ```
 
-**Parallel (background):** Press `Ctrl+B` to background a running agent,
-then start another task. Ask for one scan:
+**Parallel (background):** Subagents start in the background by default,
+so you can start another task while one works. Ask for one scan:
 
 ```
-Use the accessibility-agent to scan all pages.
+Use the accessibility-agent to scan all pages in workspace/canvas-site.
 ```
 
-While it runs, press `Ctrl+B`, then start another:
+While it runs, start another:
 
 ```
-Use the content-agent to review all page content.
+Use the content-agent to review all page content in workspace/canvas-site.
 ```
 
-Both agents work simultaneously. To kill background agents, press `Ctrl+F` (press twice to confirm).
+Both agents work simultaneously. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a long Bash command to the background.)
 
 **Resuming:** After an agent completes, continue its work by asking a follow-up:
 
@@ -166,7 +170,7 @@ Continue that accessibility review and now also check the contact form for keybo
 
 Claude resumes the previous agent with its full context preserved.
 
-**STOP -- What you just did:** You learned the three core subagent patterns. Chaining connects agents in sequence (accessibility finds issues, then design suggests fixes). Parallel runs agents simultaneously with `Ctrl+B` -- both work at the same time without blocking each other. Resuming continues a completed agent's work without losing its context. In real projects, you will use parallel agents for comprehensive code reviews (run accessibility + design + content checks simultaneously) and chaining for multi-step workflows.
+**STOP -- What you just did:** You learned the three core subagent patterns. Chaining connects agents in sequence (accessibility finds issues, then design suggests fixes). Parallel runs agents simultaneously in the background -- both work at the same time without blocking each other. Resuming continues a completed agent's work without losing its context. In real projects, you will use parallel agents for comprehensive code reviews (run accessibility + design + content checks simultaneously) and chaining for multi-step workflows.
 
 **Engineering value:**
 - *Entry-level:* Running agents in parallel means a full code review (accessibility + design + content) takes the same time as one scan, not three.
@@ -176,9 +180,9 @@ Claude resumes the previous agent with its full context preserved.
 
 Breaking change and new capabilities for subagents:
 
-**`resume` parameter removed** (v2.1.77) — the Agent tool no longer accepts `resume`. Use `SendMessage({to: agentId})` to continue a previously spawned agent. `SendMessage` auto-resumes stopped agents in the background.
+**`resume` parameter removed** (v2.1.77) — the Agent tool no longer accepts `resume`. Use `SendMessage({to: agentId})` to continue a previously spawned agent. `SendMessage` resumes a completed agent in the background. An agent that you stopped yourself does not resume this way.
 
-**`model` parameter restored** (v2.1.72) — per-invocation model overrides on the Agent tool work again. Full model IDs (e.g., `claude-opus-4-5`) are now accepted in agent frontmatter `model:` field (v2.1.74).
+**`model` parameter restored** (v2.1.72) — per-invocation model overrides on the Agent tool work again. Full model IDs (e.g., `claude-opus-5-5`) are now accepted in agent frontmatter `model:` field (v2.1.74).
 
 **New agent frontmatter fields** (v2.1.78) — plugin-shipped agents support `effort`, `maxTurns`, and `disallowedTools` in frontmatter.
 
@@ -188,9 +192,11 @@ Update any agents that use `resume` to use `SendMessage` instead.
 
 ### 8.10 Agent Auto-Start with `initialPrompt`
 
-Agents can now declare `initialPrompt` in their frontmatter to auto-submit a first turn when spawned. Instead of the agent waiting for instructions, it starts working immediately.
+Agents can now declare `initialPrompt` in their frontmatter to auto-submit a first turn when they run as the main agent of a session. Instead of waiting for instructions, the session starts working immediately. The field has no effect when Claude spawns the agent as a subagent.
 
-Try adding `initialPrompt` to one of your existing agents. For example, add `initialPrompt: "Scan all HTML files for accessibility issues and report findings"` to your accessibility agent's frontmatter. Then invoke the agent and compare: with `initialPrompt`, it starts scanning immediately without you having to type anything. Without it, it waits.
+Try adding `initialPrompt` to one of your existing agents. For example, add `initialPrompt: "Scan all HTML files in workspace/canvas-site for accessibility issues and report findings"` to your accessibility agent's frontmatter. Then open a second terminal in the folder where you started Claude and run `claude --agent accessibility-agent` (the name after `--agent` is the `name` in the frontmatter). With `initialPrompt`, the session starts its first turn without you having to type anything. Without it, the session waits. Type `/exit` when you are done.
+
+**Remove it:** delete the `initialPrompt` line from the agent file. If you leave it, each `claude --agent` run of this agent starts with that prompt.
 
 When would you want this? Think about agents that always do the same thing -- linters, scanners, formatters. They do not need a prompt; they need a trigger.
 
@@ -206,11 +212,11 @@ Four subagent-related refinements in this window:
 
 **Agent frontmatter fires in main-thread mode** (v2.1.116 + v2.1.117). If an agent's frontmatter declares `hooks:` or `mcpServers:`, those entries used to load *only* when the agent was invoked as a subagent — the main conversation ignored them. That's changed. Now an agent-frontmatter declaration applies uniformly whether you talk to the agent as a subagent or as the main chat. If you had workarounds duplicating hooks/MCP servers in both agent frontmatter and `settings.json`, you can clean those up.
 
-**`CLAUDE_CODE_FORK_SUBAGENT=1`** (v2.1.117). On external builds (Bedrock, Vertex AI, Foundry), set this env var to enable *forked* subagents — the subagent inherits the parent session's model/effort/settings instead of spawning a fresh session. Cheaper, faster, coupled lifecycle. Available on official builds by default; the env var flips it on for everyone else.
+**`CLAUDE_CODE_FORK_SUBAGENT`** (v2.1.117). A *fork* is a subagent that starts with your entire conversation so far, instead of a fresh context. Only its final result comes back. Claude can start a fork on its own, and you can start one with `/subtask <task>`. Fork mode is on by default. Set `CLAUDE_CODE_FORK_SUBAGENT=0` to turn it off, which also lets Claude wait for a subagent.
 
 **`--print` honors agent `tools:` / `disallowedTools:`** (v2.1.119). Previously, `--print` mode ignored an agent's tool frontmatter, which meant restricted agents could accidentally run with full tool access in non-interactive mode. The agent's declared surface is now authoritative.
 
-**`--agent <name>` honors `permissionMode`** (v2.1.119). Set `permissionMode: acceptAll` (or any other mode) in an agent's frontmatter and launching it via `--agent` preserves that mode — useful for trusted non-interactive runs.
+**`--agent <name>` honors `permissionMode`** (v2.1.119, for built-in agents). In your own agents, set `permissionMode: acceptEdits` (or `default`, `auto`, `dontAsk`, `plan`) in the frontmatter. For a subagent, your main session decides whether the field counts: if the main session is in `auto`, `acceptEdits`, `bypassPermissions` or `plan` mode, the subagent runs in that mode instead.
 
 ### 8.13 Agent view: `claude agents`
 
@@ -225,7 +231,7 @@ Three forms of "more than one Claude," kept distinct:
 
 `claude agents --cwd <path>` scopes the dashboard to one directory; `claude agents --json` prints the session list for scripting (v2.1.145).
 
-> **STOP** -- Open a second terminal and run `claude agents`. It will likely be empty (no background sessions yet) -- that's expected; you'll populate it next. Confirm the dashboard opens and you can read its layout.
+> **STOP** -- Open a second terminal in the folder where you started Claude and run `claude agents`. The list will likely be empty (no background sessions yet) -- that's expected; you'll populate it next. Confirm the dashboard opens and you can read its layout.
 
 ### 8.14 Dispatch and monitor background sessions
 
@@ -234,26 +240,37 @@ Now create one. Two ways to start a background session:
 - `/bg` (or `/background`) inside an interactive session -- backgrounds *this* conversation; text after `/bg` is an extra instruction. Pressing `←` on an empty prompt does the same and jumps into agent view.
 
 Manage them from the shell or the dashboard:
-- `claude attach <id>` -- open it in your terminal; `←` (or `/exit`, Ctrl+C) detaches without stopping it.
+- `claude attach <id>` -- open it in your terminal; `←` on an empty prompt, `/exit`, or `Ctrl+C` twice detaches without stopping it.
 - `claude logs <id>` -- print recent output for a quick status check.
-- `claude respawn <id>` -- restart with the conversation intact (e.g., after a CC update); `--all` restarts everything.
-- `claude rm <id>` -- remove it from the list.
+- `claude respawn <id>` -- restart with the conversation intact (e.g., after a CC update); `--all` restarts all running sessions.
+- `claude rm <id>` -- remove it from the list and delete the worktree that Claude created for it, when that is safe. It refuses when the worktree has uncommitted changes or unpushed commits. In agent view, `Ctrl+X` twice also deletes the session and its worktree, with any uncommitted changes.
 
-Backgrounding carries the transcript plus `--mcp-config`, `--settings`, `--add-dir`, `--plugin-dir`, and the current permission mode; it does *not* carry running subagents or an active `/loop`. `/resume` lists background sessions alongside interactive ones, marked `bg` (v2.1.144).
+Backgrounding carries the transcript plus `--mcp-config`, `--settings`, `--add-dir`, `--plugin-dir`, and the current permission mode. Running background commands, background subagents and `/loop` tasks carry over too. A running monitor stops, and a dynamic workflow continues only when Claude relaunches it. `/resume` lists background sessions alongside interactive ones, marked `bg` (v2.1.144).
 
-> **STOP** -- Dispatch a small background task (e.g., `claude --bg "list every TODO comment across the site's HTML/CSS/JS"`). Switch to your `claude agents` terminal, watch it appear and finish, then `claude attach <id>` to read the result.
+> **STOP** -- Dispatch a small background task from a terminal in the folder where you started Claude (e.g., `claude --bg "list every TODO comment in the HTML/CSS/JS files in workspace/canvas-site"`). Switch to your `claude agents` terminal and watch it appear and finish. If the row shows `Needs input`, press `Enter` on it and answer the prompt. When it is finished, use `claude attach <id>` to read the result. Then press `Ctrl+Z` to go back to your shell, and remove the session with `claude rm <id>`.
 
 ### 8.15 Background-session worktree isolation
 
-By default, before a background session edits files it moves into an isolated git worktree, so parallel sessions can't clobber each other's work. In a git repo this runs `git worktree add` for you; in a non-git repo you'd wire a `WorktreeCreate` hook (Module 5).
+A session that you start with `claude --bg` or from agent view moves into its own git worktree under `.claude/worktrees/` before it edits files, so parallel sessions can't clobber each other's work. A session that you move with `/bg` or `←` keeps editing the files where it already worked. In a folder without git, sessions edit the files in place, unless you wire a `WorktreeCreate` hook (Module 5).
+
+**Start it in the program folder.** The worktree comes from the repository where you start the session, and the course repository ignores `workspace/`. From the course root:
+
+```bash
+cd workspace/canvas-site
+claude --bg "<prompt>"
+```
+
+Commit your work first: a worktree does not contain uncommitted changes. In its worktree, Claude is told to commit the work, and to push the branch if the repository has a remote. If you do not want that, write "do not commit or push" in the prompt. The agents in the course root do not load in this session.
 
 `worktree.bgIsolation` (v2.1.143) controls this:
-- default -- create a worktree before editing.
+- default -- a session from `claude --bg` or agent view creates a worktree before editing.
 - `"none"` -- edit the working copy directly, no worktree.
 
 ```json
 { "worktree": { "bgIsolation": "none" } }
 ```
+
+This setting goes in `.claude/settings.json` of the folder where you start the background session.
 
 Use `"none"` only when worktrees are impractical or you run one background session at a time -- two sessions editing the same working copy can overwrite each other. (This is separate from `worktree.baseRef`, which sets *which ref* a worktree branches from -- see Module 10.)
 
@@ -267,7 +284,7 @@ Three specialized agents, all yours. You can chain them, run them in parallel, a
 - [ ] Each agent has correct frontmatter (name, description, tools, model)
 - [ ] You invoked each agent manually and it produced results
 - [ ] You chained two agents (accessibility then design)
-- [ ] You backgrounded an agent with `Ctrl+B` and started another task
+- [ ] You started another task while an agent worked in the background
 - [ ] You resumed a completed agent to continue its work
 - [ ] Understand SendMessage replaces Agent resume parameter
 - [ ] Tested `initialPrompt` frontmatter on an agent
