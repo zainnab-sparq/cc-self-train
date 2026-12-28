@@ -28,10 +28,10 @@ Same model, same task, same prompt. **The difference is plan mode.** You spend 2
 Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
 
 - **You see `plan mode on`** (from manual mode, after two presses): stop there.
-- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal in a fullscreen terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal when Claude Code uses [fullscreen mode](https://code.claude.com/docs/en/fullscreen) in a terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
 - **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
 
-Do not use `/plan` for this step. In a wide fullscreen terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+Do not use `/plan` for this step. In fullscreen mode in a wide terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
 
 **Instead of writing code, Claude thinks *with* you — it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.) This is where you design before you build.
 
@@ -200,7 +200,7 @@ Two workflow tricks to try now:
 
 **`/branch`** -- makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In a fullscreen terminal at least 110 columns wide it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
+**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In fullscreen mode in a terminal at least 110 columns wide, it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
