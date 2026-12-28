@@ -136,13 +136,13 @@ Agent teams are experimental. Enable them:
 }
 ```
 
-Add this `env` block to `.claude/settings.local.json` in the folder where you started Claude. If the file has other settings, keep them. Then restart Claude Code there: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` gives the team a shared task list on current models. Without it, teammates coordinate by messages only. If your teammates open in split panes, the variable does not reach them. Then start with `claude --settings '{"env":{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}}'` instead. Each teammate is a separate Claude instance, so a team uses many more tokens than one session.
+Add this `env` block to `.claude/settings.local.json` in the folder where you started Claude. If the file has other settings, keep them. Then restart Claude Code there: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. In PowerShell, run `$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"` first, and then `claude`. `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` gives the team a shared task list on current models. Without it, teammates coordinate by messages only. By default, teammates run inside your terminal. If you set them to open in split panes (tmux or iTerm2), a variable from the shell does not reach them. Then start with `claude --settings '{"env":{"CLAUDE_CODE_ENABLE_TODO_TOOLS":"1"}}'` instead. It sets the variable for your session and for the teammates. Each teammate is a separate Claude instance, so a team uses many more tokens than one session.
 
 Tell Claude to create a team:
 
 "Create an agent team to improve the forge toolkit in workspace/forge-toolkit. One teammate reviews the search system for edge cases, another adds missing export formats, and a third writes integration tests. They should coordinate through shared tasks."
 
-Observe the team in action: Claude creates teammates, they pick up tasks, message each other, and report back. You can watch via the task list and message notifications. Use the up and down arrow keys in the agent panel to select a teammate, then press Enter to open it.
+Observe the team in action: Claude creates teammates, they pick up tasks, message each other, and report back. You can watch via the task list and message notifications. Use the up and down arrow keys in the agent panel to select a teammate, then press Enter to open it. In split panes, switch to the pane of the teammate.
 
 Agent Teams also works on Bedrock, Vertex, and Foundry API providers -- not just the direct Anthropic API.
 
