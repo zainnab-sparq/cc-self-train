@@ -25,14 +25,15 @@ Dev B enters plan mode first and asks the same question. Claude produces a 6-ste
 
 Same model, same task, same prompt. **The difference is plan mode.** You spend 2 minutes planning to save 3 hours untangling. Use it every time the answer might touch more than one file.
 
-So far, you've been talking to Claude in normal mode — you say something, Claude does it. Press `Shift+Tab` to switch to plan mode. You will see the mode indicator
-change. **Instead of writing code, Claude thinks *with* you — it analyzes, suggests architecture, and asks clarifying questions, but doesn't touch any files.** This is where you design before you build.
+Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
 
-Alternatively, type:
+- **You see `plan mode on`** (from manual mode, after two presses): stop there.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal when Claude Code uses [fullscreen mode](https://code.claude.com/docs/en/fullscreen) in a terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
 
-```
-/plan
-```
+Do not use `/plan` for this step. In fullscreen mode in a wide terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+
+**Instead of writing code, Claude thinks *with* you — it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.) This is where you design before you build.
 
 ### 2.2 Design the Architecture
 
@@ -63,23 +64,24 @@ Ready to exit plan mode and start building? First, let's make sure you are using
 ### 2.3b Models Work Automatically for Now
 
 <!-- guide-only -->
-**Why this step:** Claude Code picks a model for you based on your subscription -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
+**Why this step:** Claude Code picks a model for you based on your account type -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
 <!-- /guide-only -->
 
-- **Pro / API users** default to Sonnet 4.6 -- the balanced model that handles most coding tasks well.
-- **Max / Team Premium users** default to Opus 4.6 -- the most capable model for complex reasoning.
+- Pro, Max, Team and API users start on Opus 5.6. The default changes when new models come out, so run `/model` to see which model you have.
 
-Either default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or speed up Opus with `/fast`.
+The default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or get faster responses with `/fast` on the models that support it (on a subscription, fast mode uses paid usage credits).
 
-**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: `context/models.txt`.
+**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: [Model configuration](https://code.claude.com/docs/en/model-config).
 
 ### 2.4 Exit Plan Mode and Execute
 
-Press `Shift+Tab` to return to normal mode. Now ask Claude to start building -- but keep the scope narrow. Tell it to create the data models and storage layer first, without the CLI interface. You want to build in layers, not all at once.
+When the plan is finished, Claude asks for your approval. Do not approve it yet: in this step you want only the first layer. Press `Esc` if the approval question is open. Then press `Shift+Tab` until you see `manual mode on`: in that mode Claude asks before each edit and command. In VS Code, click the mode name and choose **Manual**. If you never see it, type `/exit` and run `claude -c --permission-mode manual` in the same folder.
+
+Now ask Claude to start building -- but keep the scope narrow. Tell it to create the data models and storage layer first, without the CLI interface. You want to build in layers, not all at once.
 
 Something like:
 
-"Let's start building from the plan. Create the data models and the storage layer first -- no CLI yet. I want to review the core library before we add the interface on top."
+"Let's start building from the plan in my project folder (workspace/forge-toolkit). Create the data models and the storage layer first -- no CLI yet. I want to review the core library before we add the interface on top."
 
 Let Claude create the files. Review what it produces -- check that the models match what you agreed on in the plan.
 
@@ -101,17 +103,19 @@ This three-check loop is the habit to build now. Apply it on every Claude-writte
 
 ### 2.5 Create a Feature Branch
 
-**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git branch`.
+**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git -C workspace/forge-toolkit branch`.
 
 ```
-! git checkout -b feature/core
+! git -C workspace/forge-toolkit checkout -b feature/core
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`.
 
 ### 2.6 Build the Storage Layer
 
 If the storage layer is not fully implemented yet, describe what you still need. Tell Claude about the operations you want -- creating, reading, updating, deleting items -- plus tag filtering, search, timestamps, and validation. Let Claude figure out the implementation details.
 
-"The storage layer still needs full CRUD operations, tag-based filtering, search across all text fields, automatic timestamps, and validation before writes. Can you fill in what's missing?"
+"In my project folder (workspace/forge-toolkit), the storage layer still needs full CRUD operations, tag-based filtering, search across all text fields, automatic timestamps, and validation before writes. Can you fill in what's missing?"
 
 If Claude asks you questions about how search should work or what validation means for your data types, answer based on what makes sense for your toolkit.
 
@@ -126,15 +130,15 @@ If Claude asks you questions about how search should work or what validation mea
 
 Ask Claude to write tests for the storage layer. Describe what you want covered -- the happy paths (create, read, list, search, delete) and the edge cases (what happens with duplicate IDs, empty fields, missing files). Claude will likely ask about your test framework preferences if it is not obvious from your language choice.
 
-"Write tests for the storage layer. I want coverage for all CRUD operations, tag filtering, search, and edge cases like duplicate IDs and missing files."
+"In my project folder (workspace/forge-toolkit), write tests for the storage layer. I want coverage for all CRUD operations, tag filtering, search, and edge cases like duplicate IDs and missing files."
 
 Run the tests:
 
 ```
-! <your-test-command>
+! (cd workspace/forge-toolkit && <your-test-command>)
 ```
 
-For example: `python -m pytest`, `npm test`, `go test ./...`, `cargo test`
+For example: `python -m pytest`, `npm test`, `go test ./...`, `cargo test`. If you started Claude inside the project folder, use only the test command: `! <your-test-command>`.
 
 If tests fail, ask Claude to fix them. This is the build-test-fix cycle you
 will use throughout the project.
@@ -147,7 +151,7 @@ will use throughout the project.
 
 Now ask Claude to build the CLI on top of your storage layer. Describe the commands you want -- adding items, listing them, searching, showing details, deleting, and browsing tags. Claude already knows your data models and storage API, so it can wire everything together.
 
-"Build the CLI interface for forge. I want commands for add, list, search, show, delete, and tags. Wire them up to the storage layer we already built."
+"In my project folder (workspace/forge-toolkit), build the CLI interface for forge. I want commands for add, list, search, show, delete, and tags. Wire them up to the storage layer we already built."
 
 If Claude suggests a CLI framework (like argparse, click, cobra, clap), discuss whether it fits your project's needs.
 
@@ -156,13 +160,15 @@ If Claude suggests a CLI framework (like argparse, click, cobra, clap), discuss 
 Test your CLI by actually using it:
 
 ```
-! forge add note --title "First Note" --body "Testing the forge CLI" --tags "test,meta"
-! forge list notes
-! forge search "First"
-! forge show <ID-from-list>
-! forge tags
-! forge delete <ID>
+! (cd workspace/forge-toolkit && forge add note --title "First Note" --body "Testing the forge CLI" --tags "test,meta")
+! (cd workspace/forge-toolkit && forge list notes)
+! (cd workspace/forge-toolkit && forge search "First")
+! (cd workspace/forge-toolkit && forge show <ID-from-list>)
+! (cd workspace/forge-toolkit && forge tags)
+! (cd workspace/forge-toolkit && forge delete <ID>)
 ```
+
+These commands start at the course root. If you started Claude inside the project folder, use the part after `&&`, for example `! forge list notes`. If the shell does not find `forge`, ask Claude for the command that runs it from the project folder. With a Python virtual environment, that can be `.venv/bin/forge list notes` (Windows: `.venv/Scripts/forge list notes`).
 
 Verify each command works. Fix anything broken.
 
@@ -175,12 +181,14 @@ Want to commit and merge everything to main?
 **If something goes wrong:** The most common issue on a first merge is a *conflict* -- when Git cannot figure out how to combine changes. For this module, `main` has not moved since you branched, so conflicts are not expected. If you do see a conflict message, do not panic -- ask Claude: "I got a merge conflict. Can you help me resolve it?" and Claude will walk you through it.
 
 ```
-! git status                # inspect what's about to be staged
-! git add <files or dirs you want to commit>   # name them explicitly
-! git commit -m "feat: core data models, storage layer, and CLI interface"
-! git checkout main
-! git merge feature/core
+! git -C workspace/forge-toolkit status                # inspect what's about to be staged
+! git -C workspace/forge-toolkit add <files or dirs you want to commit>   # name them explicitly
+! git -C workspace/forge-toolkit commit -m "feat: core data models, storage layer, and CLI interface"
+! git -C workspace/forge-toolkit checkout main
+! git -C workspace/forge-toolkit merge feature/core
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`. Give the names after `git add` as paths from the project folder.
 
 **Heads up:** `git add -A` is tempting, but it will stage `.env` files, IDE configs, and build artifacts you may not have meant to commit. Run `git status` first, then `git add` the specific paths you actually want. The first time someone commits a `.env` is a very bad day.
 
@@ -192,7 +200,7 @@ Two workflow tricks to try now:
 
 **`/branch`** -- makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** -- enters plan mode and immediately starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. Faster than pressing `Shift+Tab` then typing a prompt.
+**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In fullscreen mode in a terminal at least 110 columns wide, it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
@@ -203,7 +211,7 @@ Two workflow tricks to try now:
 
 </details>
 
-> **STOP** -- Try `/plan add a contact form to the homepage` to test the quick-plan workflow.
+> **STOP** -- In manual mode, try `/plan add a contact form to the homepage`. Look at the mode indicator: did it change to `plan mode on`, or did a sidebar open? Do not approve any edits. If a sidebar opened, do not press `Enter` in the empty input box, because that carries out the plan. If the indicator says `plan mode on`, press `Esc` at the approval question and go back to manual mode as in step 2.4.
 
 ### 2.12 `--from-pr` across multiple PR providers (v2.1.119)
 
@@ -221,7 +229,7 @@ Before this, only `github.com` URLs and bare numbers resolved. If your team host
 
 ### Heads Up -- What's Coming in Module 3
 
-Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by lines like `name: react` or `paths: ["*.py"]`.
+Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by a line like `paths: ["*.py"]`.
 
 That opening block is called **frontmatter** -- metadata about the file, written in a format called **YAML**. Think of it like a form at the top of the document telling Claude Code how to use the file. One-sentence version: frontmatter lines are the file's settings, the body is its content. You will see much more of this starting in Module 3 and throughout skills, hooks, and agents.
 

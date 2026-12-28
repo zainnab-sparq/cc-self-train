@@ -20,11 +20,11 @@ Plain-English definitions for terms you'll encounter in this curriculum. If a wo
 
 **Context / Context window** — Everything Claude "sees" in the current conversation: your messages, its replies, file contents you've shared, rules from CLAUDE.md. Context has a size limit (measured in tokens). When it fills up, older content gets compacted or falls out.
 
-**Effort (`/effort`)** — A Claude Code setting (low / medium / high / max) that controls how much reasoning Claude applies before responding. Higher effort = slower, more thorough; lower = faster, simpler. Leave it on the default until you have a reason to change it.
+**Effort (`/effort`)** — A Claude Code setting (low / medium / high / xhigh / max, depending on the model) that controls how much reasoning Claude applies before responding. Higher effort = slower, more thorough; lower = faster, simpler. Leave it on the default until you have a reason to change it.
 
 **Environment variable** — A value stored at the operating-system level that programs can read. Example: `ANTHROPIC_API_KEY=sk-abc123` means any program can read that key without you hardcoding it. Set them in your shell profile or a `.env` file.
 
-**Fast mode (`/fast`)** — An Opus-only setting in Claude Code that makes responses 2.5× faster at higher per-token cost. Not a different model — same quality, different speed/cost tradeoff.
+**Fast mode (`/fast`)** — A setting for some Opus and Fable models that makes responses up to 2.5× faster at a higher per-token cost. On subscription plans it uses paid usage credits. Not a different model — same quality, different speed/cost tradeoff.
 
 **Frontmatter** — A block of settings at the top of a Markdown file, fenced by `---` lines. It's written in YAML and tells a tool how to use the file. Example:
 ```yaml
@@ -40,15 +40,15 @@ description: Does useful stuff
 
 **MCP (Model Context Protocol)** — An open standard for connecting Claude Code to external tools (databases, APIs, filesystems). An "MCP server" is a program that exposes tools Claude can call. Installed via `claude mcp add`.
 
-**Model** — The specific Claude variant doing the work: Opus (most capable, slower), Sonnet (balanced, default for most plans), Haiku (fastest, simplest). Switch with `/model`.
+**Model** — The specific Claude variant doing the work: Fable (most capable), Opus (the default on most plans), Sonnet (for lighter, well-scoped tasks), Haiku (fastest, lowest cost). The default can change; check or switch with `/model`.
 
 **npm / npx** — npm is Node.js's package manager (`npm install` downloads packages). npx runs a package without permanently installing it.
 
 **Path scoping** — Telling a rule file to only apply to certain directories or file types. Example: a `paths: ["*.py"]` rule only applies to Python files. Written in the frontmatter.
 
-**Permission mode** — How Claude Code handles tool approvals. Ranges from asking for each action (safest) to auto-approving everything (fastest, riskier). Set with `/permissions` or in `settings.json`.
+**Permission mode** — How Claude Code handles tool approvals. Ranges from asking for each action (safest) to auto-approving everything (fastest, riskier). Change it with `Shift+Tab`, `--permission-mode`, or `permissions.defaultMode` in `~/.claude/settings.json`. (`/permissions` manages the allow, ask, and deny rules.)
 
-**Plan mode** — A Claude Code mode where Claude thinks *with* you about architecture and approach but cannot edit files. Toggle with `Shift+Tab`. Great for "let's figure out the design before we write code."
+**Plan mode** — A Claude Code mode where Claude thinks *with* you about architecture and approach. Its file tools are usually blocked until you approve the plan. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. Switch to it with `Shift+Tab` where the cycle shows it, or start with `claude --permission-mode plan`. In VS Code, click the mode name. Great for "let's figure out the design before we write code."
 
 **Plugin** — A bundled set of Claude Code extensions (skills, hooks, agents, MCP servers) that other people can install in their projects. Installed with `/plugin`.
 
@@ -64,7 +64,7 @@ description: Does useful stuff
 
 **Slash command** — A command you type starting with `/` inside Claude Code (like `/init`, `/compact`, `/memory`). Some are built in; others are custom skills you create.
 
-**Task (Claude Code)** — A unit of work tracked by Claude Code's task system. Tasks have status (pending/in_progress/completed), can depend on each other, and persist across sessions.
+**Task (Claude Code)** — A unit of work tracked by Claude Code's task system. Tasks have status (pending/in_progress/completed) and can depend on each other. On current models the task tools are off by default: set `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` to get them, and `CLAUDE_CODE_TASK_LIST_ID=<name>` to share a list across sessions.
 
 **Terminal** — The text-based window where you type commands. On Windows: Command Prompt, PowerShell, or Git Bash. On Mac/Linux: Terminal or iTerm. Claude Code runs in a terminal.
 

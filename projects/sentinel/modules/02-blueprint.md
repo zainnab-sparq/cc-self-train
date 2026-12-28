@@ -27,17 +27,19 @@ Dev B enters plan mode first and asks the same question. Claude produces a 6-ste
 
 Same model, same task, same prompt. **The difference is plan mode.** You spend 2 minutes planning to save 3 hours untangling. Use it every time the answer might touch more than one file.
 
-So far, you've been talking to Claude in normal mode — you say something, Claude does it. Press `Shift+Tab` until you see the mode indicator switch to **Plan Mode**. **Instead of writing code, Claude thinks *with* you — it analyzes, suggests architecture, and asks clarifying questions, but doesn't touch any files.** This is read-only exploration.
+Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
 
-Alternatively, type:
+- **You see `plan mode on`** (from manual mode, after two presses): stop there.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal when Claude Code uses [fullscreen mode](https://code.claude.com/docs/en/fullscreen) in a terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
 
-```
-/plan
-```
+Do not use `/plan` for this step. In fullscreen mode in a wide terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+
+**Instead of writing code, Claude thinks *with* you — it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.)
 
 ### 2.2 Design the Architecture
 
-Now describe your code analyzer to Claude. You are in plan mode, so Claude will think through the design without creating any files. Tell it about the core pieces -- scanning files, applying rules, reporting issues -- and what CLI commands you want. Do not worry about getting the prompt perfect. Just describe your vision and let Claude ask clarifying questions.
+Now describe your code analyzer to Claude. You are in plan mode, so Claude will think through the design before it builds anything. Tell it about the core pieces -- scanning files, applying rules, reporting issues -- and what CLI commands you want. Do not worry about getting the prompt perfect. Just describe your vision and let Claude ask clarifying questions.
 
 Something like:
 
@@ -62,37 +64,38 @@ This is a conversation -- challenge the design, ask "why not X instead?", and le
 ### 2.3b Models Work Automatically for Now
 
 <!-- guide-only -->
-**Why this step:** Claude Code picks a model for you based on your subscription -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
+**Why this step:** Claude Code picks a model for you based on your account type -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
 <!-- /guide-only -->
 
-- **Pro / API users** default to Sonnet 4.6 -- the balanced model that handles most coding tasks well.
-- **Max / Team Premium users** default to Opus 4.6 -- the most capable model for complex reasoning.
+- Pro, Max, Team and API users start on Opus 5.6. The default changes when new models come out, so run `/model` to see which model you have.
 
-Either default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or speed up Opus with `/fast`.
+The default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or get faster responses with `/fast` on the models that support it (on a subscription, fast mode uses paid usage credits).
 
-**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: `context/models.txt`.
+**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: [Model configuration](https://code.claude.com/docs/en/model-config).
 
 ### 2.4 Exit Plan Mode and Execute
 
 <!-- guide-only -->
-**Why this step:** Switching from plan mode to normal mode is the moment you go from "thinking" to "doing." Claude will now create real files based on the architecture you just agreed on. Starting with stubs (empty functions with docstrings) lets you verify the structure is right before filling in logic.
+**Why this step:** Switching from plan mode to manual mode is the moment you go from "thinking" to "doing." Claude will now create real files based on the architecture you just agreed on. Starting with stubs (empty functions with docstrings) lets you verify the structure is right before filling in logic.
 <!-- /guide-only -->
 
-Press `Shift+Tab` to switch back to normal mode. Now ask Claude to create the project skeleton based on the plan you just agreed on. Tell it you want the directory layout, the entry point, and stub modules with docstrings or comments explaining what each one does -- but not the full logic yet, just the structure.
+When the plan is finished, Claude asks for your approval. Do not approve it yet: in this step you want only the skeleton. Press `Esc` if the approval question is open. Then press `Shift+Tab` until you see `manual mode on`: in that mode Claude asks before each edit and command. In VS Code, click the mode name and choose **Manual**. If you never see it, type `/exit` and run `claude -c --permission-mode manual` in the same folder.
+
+Now ask Claude to create the project skeleton based on the plan you just agreed on. Tell it you want the directory layout, the entry point, and stub modules with docstrings or comments explaining what each one does -- but not the full logic yet, just the structure.
 
 Something like:
 
 Try something like:
 
 ```
-Let's build the skeleton we just designed. Set up the directory layout, create the entry point, and stub out each module with comments explaining its purpose. Don't implement the full logic yet -- just the structure.
+Let's build the skeleton we just designed in my project folder (workspace/sentinel). Set up the directory layout, create the entry point, and stub out each module with comments explaining its purpose. Don't implement the full logic yet -- just the structure.
 ```
 
 Claude will create files. Review each one before accepting.
 
 **Screenshot trick:** If you hit an error you can't figure out, take a screenshot and drag it directly into the Claude Code chat. Claude can see images -- so instead of copy-pasting a messy stack trace, just screenshot your terminal and drop it in. You can also paste images from clipboard with `Ctrl+V` (macOS/Linux) or `Alt+V` (Windows).
 
-**STOP -- What you just did:** You went through the full plan-then-build cycle. Claude designed the architecture in plan mode, you asked questions to refine it, then you switched to normal mode and Claude created the project skeleton. Notice how you reviewed each file before accepting -- that review step is critical. Claude is a collaborator, not an autopilot.
+**STOP -- What you just did:** You went through the full plan-then-build cycle. Claude designed the architecture in plan mode, you asked questions to refine it, then you switched to manual mode and Claude created the project skeleton. Notice how you reviewed each file before accepting -- that review step is critical. Claude is a collaborator, not an autopilot.
 
 Want to set up a feature branch and start building?
 
@@ -108,21 +111,23 @@ This three-check loop is the habit to build now. Apply it on every Claude-writte
 
 ### 2.5 Create a Feature Branch
 
-**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git branch`.
+**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git -C workspace/sentinel branch`.
 
 ```
-! git status                # inspect what's about to be staged
-! git add <files or dirs you want to commit>   # name them explicitly
-! git commit -m "Initial project skeleton"
-! git checkout -b feature/core
+! git -C workspace/sentinel status                # inspect what's about to be staged
+! git -C workspace/sentinel add <files or dirs you want to commit>   # name them explicitly
+! git -C workspace/sentinel commit -m "Initial project skeleton"
+! git -C workspace/sentinel checkout -b feature/core
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`. Give the names after `git add` as paths from the project folder.
 
 **Heads up:** `git add -A` is tempting, but it will stage `.env` files, IDE configs, and build artifacts you may not have meant to commit. Run `git status` first, then `git add` the specific paths you actually want. The first time someone commits a `.env` is a very bad day.
 
 Or ask Claude to do it:
 
 ```
-Create a feature branch called feature/core and commit the project skeleton.
+In my project folder (workspace/sentinel), create a feature branch called feature/core and commit the project skeleton.
 ```
 
 <!-- guide-only -->
@@ -136,7 +141,7 @@ Ask Claude to implement the file scanner module. Describe what you need -- it sh
 Try something like:
 
 ```
-Implement the file scanner -- it should recursively walk directories, filter by extension, skip hidden dirs and things like node_modules, and return file paths with metadata. Then add two basic analysis rules: one that flags functions over N lines, and one that flags public functions without docstrings.
+In my project folder (workspace/sentinel), implement the file scanner -- it should recursively walk directories, filter by extension, skip hidden dirs and things like node_modules, and return file paths with metadata. Then add two basic analysis rules: one that flags functions over N lines, and one that flags public functions without docstrings.
 ```
 
 Claude may ask you about thresholds, which extensions to support by default, or how to define "public function" in your chosen language. These details are up to you.
@@ -153,10 +158,10 @@ Ask Claude to write tests for what you just built. Tell it you want tests for th
 Try something like:
 
 ```
-Write tests for the file scanner and both rules. Include tests with fixture files, make sure hidden dirs are skipped, test the extension filtering, and verify each rule catches violations and passes clean code. Then run them.
+In my project folder (workspace/sentinel), write tests for the file scanner and both rules. Include tests with fixture files, make sure hidden dirs are skipped, test the extension filtering, and verify each rule catches violations and passes clean code. Then run them.
 ```
 
-Watch Claude write tests, execute them with `!`, fix failures, and re-run. This is the build-test-fix-commit cycle.
+Watch Claude write tests, run them with its Bash tool, fix failures, and re-run. This is the build-test-fix-commit cycle.
 
 **STOP -- What you just did:** You just experienced the build-test-fix loop that will be your primary workflow for the rest of this project. Claude wrote tests, ran them, saw failures, fixed the code, and re-ran until everything passed. This tight feedback loop is why Claude Code is so effective -- Claude gets concrete error messages and fixes them immediately, rather than guessing.
 
@@ -169,16 +174,18 @@ Ask Claude to wire up a CLI so you can run Sentinel from the command line. Descr
 Try something like:
 
 ```
-Add a CLI with `sentinel scan <path>` to run analysis and print results, and `sentinel rules list` to show available rules. Wire it up to the scanner and rule engine we already have.
+In my project folder (workspace/sentinel), add a CLI with `sentinel scan <path>` to run analysis and print results, and `sentinel rules list` to show available rules. Wire it up to the scanner and rule engine we already have.
 ```
 
 ### 2.9 Manual Test
 
 ```
-! sentinel scan .
+! (cd workspace/sentinel && sentinel scan .)
 ```
 
-Or the equivalent command for your language. Scan the sentinel project itself and see what the analyzer finds.
+Or the equivalent command for your language. This command starts at the course root. If you started Claude inside the project folder, use the part after `&&`, for example `! sentinel scan .`. If the shell does not find `sentinel`, ask Claude for the command that runs it from the project folder. With a Python virtual environment, that can be `.venv/bin/sentinel scan .` (Windows: `.venv/Scripts/sentinel scan .`).
+
+Scan the sentinel project itself and see what the analyzer finds.
 
 **STOP -- What you just did:** You wired together the scanner, rule engine, and CLI into a working tool, then tested it on its own source code. Sentinel can now analyze real code. Running your analyzer on itself ("dog-fooding") is a great way to find gaps -- if Sentinel misses obvious issues in its own code, it needs better rules.
 
@@ -193,7 +200,7 @@ Ask Claude to commit everything on `feature/core` and merge it back to main.
 Try something like:
 
 ```
-Commit all changes on feature/core with a good commit message, then merge back to main.
+In my project folder (workspace/sentinel), commit all changes on feature/core with a good commit message, then merge back to main.
 ```
 
 **Note:** Real teams open a pull request and get a review here — we're fast-forwarding for solo learning. Module 10 covers the full PR + review workflow.
@@ -204,7 +211,7 @@ Two workflow tricks to try now:
 
 **`/branch`** -- makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** -- enters plan mode and immediately starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. Faster than pressing `Shift+Tab` then typing a prompt.
+**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In fullscreen mode in a terminal at least 110 columns wide, it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
@@ -215,7 +222,7 @@ Two workflow tricks to try now:
 
 </details>
 
-> **STOP** -- Try `/plan add a contact form to the homepage` to test the quick-plan workflow.
+> **STOP** -- In manual mode, try `/plan add a contact form to the homepage`. Look at the mode indicator: did it change to `plan mode on`, or did a sidebar open? Do not approve any edits. If a sidebar opened, do not press `Enter` in the empty input box, because that carries out the plan. If the indicator says `plan mode on`, press `Esc` at the approval question and go back to manual mode as in step 2.4.
 
 ### 2.12 `--from-pr` across multiple PR providers (v2.1.119)
 
@@ -233,7 +240,7 @@ Before this, only `github.com` URLs and bare numbers resolved. If your team host
 
 ### Heads Up -- What's Coming in Module 3
 
-Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by lines like `name: react` or `paths: ["*.py"]`.
+Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by a line like `paths: ["*.py"]`.
 
 That opening block is called **frontmatter** -- metadata about the file, written in a format called **YAML**. Think of it like a form at the top of the document telling Claude Code how to use the file. One-sentence version: frontmatter lines are the file's settings, the body is its content. You will see much more of this starting in Module 3 and throughout skills, hooks, and agents.
 

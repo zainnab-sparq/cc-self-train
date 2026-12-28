@@ -17,7 +17,15 @@
 
 ### 2.1 Enter Plan Mode
 
-So far, you've been talking to Claude in normal mode -- you say something, Claude does it. Press `Shift+Tab` to switch to plan mode. The indicator in your prompt area changes to show you are in planning mode. **Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions, but doesn't touch any files.**
+Claude Code starts new sessions in auto mode unless you change it. The steps in this course expect manual mode. To get into plan mode, press `Shift+Tab` slowly and read the mode indicator under the input box after each press:
+
+- **You see `plan mode on`** (from manual mode, after two presses): stop there.
+- **The cycle returns to the mode where you began, without `plan mode on`:** this session has no plan mode in the cycle. That is normal when Claude Code uses [fullscreen mode](https://code.claude.com/docs/en/fullscreen) in a terminal at least 110 columns wide. Type `/exit`, then run `claude -c --permission-mode plan` in the same folder. It continues the same conversation in plan mode.
+- **You use the VS Code panel:** click the mode name at the bottom of the prompt box and choose **Plan**.
+
+Do not use `/plan` for this step. In fullscreen mode in a wide terminal it opens a sidebar and your session stays in its current mode, so Claude can still edit files while it plans.
+
+**Instead of writing code, Claude thinks *with* you -- it analyzes, suggests architecture, and asks clarifying questions.** In plan mode its file tools are usually blocked. Shell commands can still run and change files, and by default a classifier reviews them instead of asking you, so look at the commands that Claude ran. (Optional: to get the permission prompts back, run `/config` and turn off **Use auto mode during plan**. You decide.)
 
 **Why this actually matters -- a story:**
 
@@ -39,7 +47,7 @@ I want to build a local API gateway called nexus-gateway. It should listen for H
 
 Claude will probably ask about your config format preference (YAML, JSON, TOML), how you want to handle path parameters, and what the CLI commands should look like. Answer naturally -- these are your design decisions.
 
-Once Claude produces a plan with a directory structure and module breakdown, read it carefully. Push back on anything you would do differently. Remember, you are still in Plan mode, so nothing is being written to disk yet.
+Once Claude produces a plan with a directory structure and module breakdown, read it carefully. Push back on anything you would do differently. Remember, you are still in Plan mode, so Claude's file tools are usually blocked until you approve the plan.
 
 ### 2.3 Review and Iterate
 
@@ -56,24 +64,25 @@ If something in the design feels off, say so. Claude will revise. Iterate until 
 ### 2.3b Models Work Automatically for Now
 
 <!-- guide-only -->
-**Why this step:** Claude Code picks a model for you based on your subscription -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
+**Why this step:** Claude Code picks a model for you based on your account type -- for this training, the default just works. You will learn fine-grained model control later, once the basics are solid.
 <!-- /guide-only -->
 
-- **Pro / API users** default to Sonnet 4.6 -- the balanced model that handles most coding tasks well.
-- **Max / Team Premium users** default to Opus 4.6 -- the most capable model for complex reasoning.
+- Pro, Max, Team and API users start on Opus 5.6. The default changes when new models come out, so run `/model` to see which model you have.
 
-Either default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or speed up Opus with `/fast`.
+The default is great for what we are doing. Module 8 (subagents) shows when and how to switch models with `/model`, tune reasoning depth with `/effort`, or get faster responses with `/fast` on the models that support it (on a subscription, fast mode uses paid usage credits).
 
-**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: `context/models.txt`.
+**STOP -- What you just did:** You learned that Claude Code picks a model automatically. Trust the default for this training; you will learn when and how to switch it in Module 8. Full reference: [Model configuration](https://code.claude.com/docs/en/model-config).
 
 ### 2.4 Exit Plan Mode and Execute
 
-Press `Shift+Tab` to switch back to Act mode. Now ask Claude to create the project structure you just designed together. Tell it to set up the directory layout, create placeholder files for each module, and write a config file with a couple of example routes.
+When the plan is finished, Claude asks for your approval. Do not approve it yet: in this step you want only the project structure. Press `Esc` if the approval question is open. Then press `Shift+Tab` until you see `manual mode on`: in that mode Claude asks before each edit and command. In VS Code, click the mode name and choose **Manual**. If you never see it, type `/exit` and run `claude -c --permission-mode manual` in the same folder.
+
+Now ask Claude to create the project structure you just designed together. Tell it to set up the directory layout, create placeholder files for each module, and write a config file with a couple of example routes.
 
 Try something like:
 
 ```
-Let's build out the project structure from our plan. Create the directories, placeholder files, and a config file with two example routes -- one for /api/users and one for /api/products.
+Let's build out the project structure from our plan in my project folder (workspace/nexus-gateway). Create the directories, placeholder files, and a config file with two example routes -- one for /api/users and one for /api/products.
 ```
 
 <!-- guide-only -->
@@ -92,21 +101,23 @@ This three-check loop is the habit to build now. Apply it on every Claude-writte
 
 ### 2.5 Create a Feature Branch
 
-**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git branch`.
+**New to branches?** A Git branch is a parallel copy of your code where you can experiment safely. If the experiment works, you merge it back to main. If it fails, you delete the branch and main is untouched. The command below creates a new branch called `feature/core` and switches you to it -- you can see which branch you are on anytime with `! git -C workspace/nexus-gateway branch`.
 
 ```
-! git status                # inspect what's about to be staged
-! git add <files or dirs you want to commit>   # name them explicitly
-! git commit -m "Initial project structure"
-! git checkout -b feature/core
+! git -C workspace/nexus-gateway status                # inspect what's about to be staged
+! git -C workspace/nexus-gateway add <files or dirs you want to commit>   # name them explicitly
+! git -C workspace/nexus-gateway commit -m "Initial project structure"
+! git -C workspace/nexus-gateway checkout -b feature/core
 ```
+
+These paths start at the course root. If you started Claude inside the project folder, plain `git` works, for example `! git status`. Give the names after `git add` as paths from the project folder.
 
 **Heads up:** `git add -A` is tempting, but it will stage `.env` files, IDE configs, and build artifacts you may not have meant to commit. Run `git status` first, then `git add` the specific paths you actually want. The first time someone commits a `.env` is a very bad day.
 
 Or ask Claude to handle the git workflow for you:
 
 ```
-Create a feature branch called feature/core and commit the current project structure.
+In my project folder (workspace/nexus-gateway), create a feature branch called feature/core and commit the current project structure.
 ```
 
 **Screenshot trick:** If you hit an error you can't figure out, take a screenshot and drag it directly into the Claude Code chat. Claude can see images -- so instead of copy-pasting a messy stack trace, just screenshot your terminal and drop it in. You can also paste images from clipboard with `Ctrl+V` (macOS/Linux) or `Alt+V` (Windows).
@@ -126,19 +137,19 @@ Work with Claude to build the core components one at a time. Start by asking for
 Try something like:
 
 ```
-Let's start with the HTTP server module. It needs to read the port from config, listen for requests, hand them off to the route matcher, and return a 404 JSON response when no route matches.
+In my project folder (workspace/nexus-gateway), let's start with the HTTP server module. It needs to read the port from config, listen for requests, hand them off to the route matcher, and return a 404 JSON response when no route matches.
 ```
 
 Once that is working, move to route matching. Describe what you need -- loading routes from config, matching by method and path pattern, supporting exact and prefix matches.
 
 ```
-Now let's build the route matching module. It should load routes from our config file and match incoming requests by method and path. I want exact path matches and simple prefix matching.
+In my project folder (workspace/nexus-gateway), now let's build the route matching module. It should load routes from our config file and match incoming requests by method and path. I want exact path matches and simple prefix matching.
 ```
 
 Then ask for request forwarding -- taking the matched upstream target, forwarding the original request, and handling connection errors with 502.
 
 ```
-Next, the request forwarding module. It takes the matched upstream target, forwards the original request with its method, headers, and body, and returns the upstream response. If the upstream is unreachable, return 502 Bad Gateway.
+In my project folder (workspace/nexus-gateway), build the request forwarding module next. It takes the matched upstream target, forwards the original request with its method, headers, and body, and returns the upstream response. If the upstream is unreachable, return 502 Bad Gateway.
 ```
 
 **What production gateways also handle** (out of scope for this module, but worth knowing you're leaving them on the table): strip or rewrite the `Host` header so upstream services see their expected hostname rather than the gateway's, and set an upstream request timeout (5-30s) so a slow backend can't hang the gateway indefinitely. Nexus is a learning project, not a production gateway — don't ship this to the internet without adding both.
@@ -150,13 +161,13 @@ Notice the pattern: each prompt focuses on one component. Claude will ask you cl
 Ask Claude to write tests for the route matching module. Describe the scenarios you care about -- exact matches, prefix matches, method filtering, no-match behavior, and priority when multiple routes could match. Let Claude decide on the test structure.
 
 ```
-Write tests for the route matcher. I want to cover exact path matching, prefix matching, method filtering, what happens when nothing matches, and which route wins when multiple routes could match. Then run them.
+In my project folder (workspace/nexus-gateway), write tests for the route matcher. I want to cover exact path matching, prefix matching, method filtering, what happens when nothing matches, and which route wins when multiple routes could match. Then run them.
 ```
 
 After tests pass, ask Claude to commit the work with a descriptive message.
 
 ```
-Commit the route matching implementation and its tests.
+Commit the route matching implementation and its tests in my project folder (workspace/nexus-gateway).
 ```
 
 **STOP -- What you just did:** You built the core gateway and validated it with tests -- the build-test-commit cycle that you will repeat for every feature going forward. Notice the pattern: implement a focused piece, write tests to prove it works, commit when tests pass. This tight loop catches bugs early and gives you safe rollback points.
@@ -172,7 +183,7 @@ Commit the route matching implementation and its tests.
 Tell Claude about the CLI you want. Describe the subcommands -- starting the server, listing routes, adding a route, and checking health. Let Claude suggest the argument structure and help text.
 
 ```
-I want a CLI for the gateway. I need commands to start the server, list all configured routes, add a new route with a path, method, and upstream, and check if the gateway is healthy. What's the best way to structure this?
+In my project folder (workspace/nexus-gateway), I want a CLI for the gateway. I need commands to start the server, list all configured routes, add a new route with a path, method, and upstream, and check if the gateway is healthy. What's the best way to structure this?
 ```
 
 Claude will implement the CLI and may ask about argument parsing libraries for your language. Pick what you are comfortable with.
@@ -182,7 +193,7 @@ Claude will implement the CLI and may ask about argument parsing libraries for y
 Start a simple upstream service (or ask Claude to create a tiny echo server), then test the gateway end-to-end. Ask Claude to help you set up the test and walk you through the curl commands.
 
 ```
-Help me test the gateway manually. I need a simple echo server on port 4001 as an upstream, then show me how to test each route and the /health endpoint with curl.
+In my project folder (workspace/nexus-gateway), help me test the gateway manually. I need a simple echo server on port 4001 as an upstream, then show me how to test each route and the /health endpoint with curl.
 ```
 
 Claude will create the echo server, start the gateway, and give you the curl commands. Run them and verify the responses look right.
@@ -196,7 +207,7 @@ Claude will create the echo server, start the gateway, and give you the curl com
 Ask Claude to commit any remaining changes and merge the feature branch back to main.
 
 ```
-Commit everything and merge feature/core into main.
+In my project folder (workspace/nexus-gateway), commit everything and merge feature/core into main.
 ```
 
 **STOP -- What you just did:** You completed a full feature development cycle: plan in plan mode, branch, implement incrementally, test, and merge. This plan-branch-build-test-merge workflow is how professional teams ship software, and you just did it entirely through Claude Code. Every future module builds on this same cycle.
@@ -209,7 +220,7 @@ Two workflow tricks to try now:
 
 **`/branch`** -- makes a copy of your current conversation so you can explore a tangent without losing your main thread. Useful when you want to try something risky without burning your main session.
 
-**`/plan <description>`** -- enters plan mode and immediately starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. Faster than pressing `Shift+Tab` then typing a prompt.
+**`/plan <description>`** -- starts planning on the topic you describe. Example: `/plan add a contact form to the homepage`. In fullscreen mode in a terminal at least 110 columns wide, it opens a sidebar, and your session stays in its current mode, so Claude can edit files while it plans. When you want a plan before any edits, use plan mode as in step 2.1.
 
 <details>
 <summary><strong>Advanced settings you can ignore for now</strong></summary>
@@ -220,7 +231,7 @@ Two workflow tricks to try now:
 
 </details>
 
-> **STOP** -- Try `/plan add a contact form to the homepage` to test the quick-plan workflow.
+> **STOP** -- In manual mode, try `/plan add a contact form to the homepage`. Look at the mode indicator: did it change to `plan mode on`, or did a sidebar open? Do not approve any edits. If a sidebar opened, do not press `Enter` in the empty input box, because that carries out the plan. If the indicator says `plan mode on`, press `Esc` at the approval question and go back to manual mode as in step 2.4.
 
 ### 2.12 `--from-pr` across multiple PR providers (v2.1.119)
 
@@ -238,7 +249,7 @@ Before this, only `github.com` URLs and bare numbers resolved. If your team host
 
 ### Heads Up -- What's Coming in Module 3
 
-Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by lines like `name: react` or `paths: ["*.py"]`.
+Module 3 introduces **rule files** -- small Markdown files in `.claude/rules/` that tell Claude how to write code for different parts of your project. You will see files that start with `---` marks at the top, followed by a line like `paths: ["*.py"]`.
 
 That opening block is called **frontmatter** -- metadata about the file, written in a format called **YAML**. Think of it like a form at the top of the document telling Claude Code how to use the file. One-sentence version: frontmatter lines are the file's settings, the body is its content. You will see much more of this starting in Module 3 and throughout skills, hooks, and agents.
 
