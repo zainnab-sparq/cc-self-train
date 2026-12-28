@@ -16,6 +16,8 @@ cross-session persistence, TDD loops, SubagentStop
 
 </details>
 
+**Which folder?** Claude Code loads `.claude/settings.json` from the folder where you started Claude. In the prompts and commands of this module, replace `<your project path>` with the path of your project.
+
 ### 9.1 Tasks System Overview
 
 <!-- guide-only -->
@@ -28,18 +30,31 @@ Tasks replace the old TODO system. They provide:
 - Multi-agent collaboration (shared task lists)
 - Progress tracking visible in the terminal
 
-Press `Ctrl+T` to toggle the task list view at any time.
+Press `Ctrl+T` to toggle the task list view. It shows up to five tasks at a time, and nothing until Claude creates tasks. To see all tasks, ask Claude: "show me all tasks".
 
 ### 9.2 Cross-Session Persistence
 
-To share a task list across sessions, set the environment variable:
+In a normal terminal session, Claude has the Task tools by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier models. On newer models, turn them on with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Without it, Claude creates no tasks and `Ctrl+T` shows nothing.
 
+To share a task list across sessions, also set `CLAUDE_CODE_TASK_LIST_ID`. Set the variables before Claude Code starts. Type `/exit` to leave the running session. Then run this command in the same folder:
+
+```bash
+CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=my-project-tasks claude --resume
 ```
-CLAUDE_CODE_TASK_LIST_ID=my-project-tasks claude
+
+In Windows PowerShell:
+
+```powershell
+$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"
+$env:CLAUDE_CODE_TASK_LIST_ID = "my-project-tasks"
+claude --resume
 ```
+
+`--resume` shows a list of your sessions. Select the one that you left, and the conversation continues. To start a new conversation, leave out `--resume`. In PowerShell, the variables stay set until you close the window.
 
 Any session started with this ID shares the same task list. This enables
-multiple Claude instances to coordinate work.
+multiple Claude instances to coordinate work. In a second terminal, use the same
+two variables and leave out `--resume`.
 
 <!-- guide-only -->
 **Why this step:** Cross-session persistence means you can close Claude Code, come back tomorrow, and your task list is still there. It also means multiple Claude instances can share the same task list -- you will use this in Module 10 for parallel development with git worktrees.
@@ -50,7 +65,7 @@ multiple Claude instances to coordinate work.
 Pick a real feature for your project -- something that requires multiple sequential steps. Break it into a task pipeline with dependencies. Describe the steps to Claude:
 
 ```
-I want to build [your feature -- e.g., "user authentication", "a REST API endpoint", "a data processing pipeline", "a CLI subcommand"] as a multi-step task pipeline. The steps are: [list your steps in order -- e.g., "design the data model first, then create the database migration, then implement the service layer, then add the route handler, then write validation, then add tests"]. Each step depends on the previous one. Create these as tasks with blockedBy dependencies.
+I want to build [your feature -- e.g., "user authentication", "a REST API endpoint", "a data processing pipeline", "a CLI subcommand"] in <your project path> as a multi-step task pipeline. The steps are: [list your steps in order -- e.g., "design the data model first, then create the database migration, then implement the service layer, then add the route handler, then write validation, then add tests"]. Each step depends on the previous one. Create these as tasks with blockedBy dependencies.
 ```
 
 Press `Ctrl+T` to see tasks in the status area. Then tell Claude to execute:
@@ -69,12 +84,20 @@ Work through the pipeline. Execute each task in dependency order.
 
 ### 9.4 TDD Workflow: Build with Tests First
 
+**Turn the hooks off for the TDD steps.** A red test fails on purpose, but the Stop hooks from Modules 5 and 7 can send Claude back to work before you see it. Ask Claude:
+
+```
+Add "disableAllHooks": true to .claude/settings.local.json in the folder where I started you. Create the file if it does not exist, and keep the other entries.
+```
+
+This turns off all hooks, also the course hooks and the deny guard from Module 7, and your custom status line. The setting is in a file, so the hooks also stay off in new sessions until you remove it. Read each permission prompt. You turn the hooks on again at the end of 9.4a. If you stop before that, do the step "Turn the hooks on again" first.
+
 Use strict test-driven development to build a component of your feature. Use whatever test framework your project already uses -- pytest, jest, go test, cargo test, JUnit, or anything else.
 
 Tell Claude you want to do strict TDD and describe the test cases:
 
 ```
-Let's build [a specific component -- e.g., "input validation", "the data transformer", "the API response serializer"] with strict TDD. First, write test cases for [your scenarios -- e.g., "valid input, missing required fields, invalid email format, XSS prevention, edge cases"]. Use our existing test framework ([your framework]). Write the tests now -- do NOT write any implementation code yet.
+Let's build [a specific component -- e.g., "input validation", "the data transformer", "the API response serializer"] in <your project path> with strict TDD. I want test cases for [your scenarios -- e.g., "valid input, missing required fields, invalid email format, XSS prevention, edge cases"]. Use our existing test framework ([your framework]). Write the first failing test now -- do NOT write any implementation code yet.
 ```
 
 The key discipline: Claude writes a test first, you verify it fails (red), then Claude writes the minimum code to pass, you verify it passes (green), then refactor. Push back if Claude tries to write all the implementation code at once.
@@ -101,10 +124,10 @@ Before Claude runs the full pipeline, walk through a single test end to end by h
 **RED — write a failing test first.** Ask Claude for a single failing test:
 
 ```
-Add exactly one test: assert that <yourFunction>(<input>) returns <expected>. Do NOT implement <yourFunction> yet.
+Add exactly one test in <your project path>: assert that <yourFunction>(<input>) returns <expected>. Do NOT implement <yourFunction> yet.
 ```
 
-Run your test runner. You should see red — "not defined" or the test-framework equivalent. If it passes, something is wrong.
+Run your tests: `! (cd <your project path> && <your test command>)`. You should see red — "not defined" or the test-framework equivalent. If it passes, something is wrong.
 
 **GREEN — minimum code to pass.**
 
@@ -126,17 +149,29 @@ Run tests: still green. That's a complete red-green-refactor cycle on one named 
 
 **STOP -- What you just did:** You saw the full red/green/refactor loop on one test case. Subsequent tests run through the same loop — each cycle short, each forcing you to decide "what's the next behavior?" before Claude writes code. That cadence is the discipline.
 
+**Turn the hooks on again.** When your TDD cycles are finished and all tests pass, ask Claude:
+
+```
+Remove "disableAllHooks" from .claude/settings.local.json. Keep the other entries.
+```
+
+Then type `/hooks` to see that your hooks are back.
+
 ### 9.5 Stop and SubagentStop Hooks for Verification
 
 Add a SubagentStop hook that verifies subagent output. Describe the check to Claude:
 
 ```
-Add a SubagentStop hook to settings.json with type 'prompt' that evaluates whether a subagent actually completed its task -- did it produce output? Were there errors? Is the work complete? It should respond with ok true or ok false with a reason.
+Add a SubagentStop hook to .claude/settings.json with type 'prompt' and the matcher '.+' that evaluates whether a subagent actually completed its task. It should check last_assistant_message in the hook input -- did it produce output? Were there errors? Is the work complete? It should respond with ok true or ok false with a reason. When stop_hook_active is true, it should respond with ok true. Keep the hooks that are there.
 ```
 
-This ensures subagents finish their work properly before returning results.
+The matcher `.+` limits the hook to subagents that have a type name. Claude Code also fires SubagentStop for some of its own internal agents, and their type is normally empty. The hook model gets the hook input and your prompt, so it judges by what the subagent reports in its last message.
 
-**STOP -- What you just did:** You added a SubagentStop hook that acts as a quality gate for subagent output. This is a prompt-based hook (using an LLM to evaluate) rather than a script-based hook -- because determining whether a subagent "completed its task" requires judgment, not just string matching. This closes the loop on subagent reliability: you delegate work to a subagent, and the hook verifies the work was actually done.
+Test it: ask Claude to run one of your Module 8 agents on a small task.
+
+**Keep or remove:** keep this hook for the checkpoint and Module 10. It calls a model each time a subagent finishes. To remove it later, delete its entry from `hooks.SubagentStop` in `.claude/settings.json`.
+
+**STOP -- What you just did:** You added a SubagentStop hook that acts as a quality gate for subagent output. This is a prompt-based hook (using an LLM to evaluate) rather than a script-based hook -- because determining whether a subagent "completed its task" requires judgment, not just string matching. This closes the loop on subagent reliability: you delegate work to a subagent, and the hook checks its report before the result comes back.
 
 ### 9.6 Recurring Tasks with /loop & Cron
 
@@ -145,49 +180,48 @@ Two new tools for recurring automation within a session:
 **`/loop`** (v2.1.71) — run a prompt or slash command on a recurring interval. Examples:
 - `/loop 5m check the deploy` — runs every 5 minutes
 - `/loop 10m /doctor` — runs `/doctor` every 10 minutes
-- Default interval is 10 minutes if omitted
+- If you leave out the interval, Claude chooses the delay after each run, between one minute and one hour
 
 **Cron scheduling** (v2.1.71) — create recurring prompts using cron-style scheduling within a session. More flexible than `/loop` for complex schedules.
 
-**`CLAUDE_CODE_DISABLE_CRON`** (v2.1.72) — set this env var to immediately stop all scheduled cron jobs mid-session.
+**`CLAUDE_CODE_DISABLE_CRON`** (v2.1.72) — set this env var to `1` to immediately stop all scheduled cron jobs mid-session.
 
-Try `/loop` with a monitoring task that makes sense for your project.
+Try `/loop` with a monitoring task that makes sense for your project. When you are done, ask Claude to cancel the loop.
 
 - `/proactive` is now an alias for `/loop` (v2.1.105) -- use whichever name feels more natural.
-- `--resume`/`--continue` now resurrects unexpired scheduled tasks (v2.1.110) -- scheduled work survives session restarts.
+- `--resume`/`--continue` restores unexpired scheduled tasks (v2.1.110), such as `/loop 5m`. To restart a loop without an interval, run its `/loop` command again.
 
 ### 9.7 /loop cancellation and wakeup banner (v2.1.113)
 
 Two small `/loop` refinements worth noting:
 
-- **Esc cancels pending wakeups.** Press Esc mid-session to cancel any pending `/loop` wakeup. Before this, you had to wait for the wakeup to fire before you could stop the loop.
+- **Esc stops a loop without an interval.** While the loop waits for its next run, press `Esc` on an empty prompt. `Esc` does not stop a loop with an interval, such as `/loop 5m`. Ask Claude to cancel it, or select it in `/tasks` and press `x`. A loop that you do not cancel ends after 30 days.
 - **Wakeup banner.** When a scheduled `/loop` fires, Claude displays "Claude resuming /loop wakeup" so you can tell the current turn is from the schedule rather than fresh input.
 
-If you wire a long-running `/loop` for TDD verification or deployment polling, these make the loop safe to interrupt without hunting for the right signal.
+If you wire a long-running `/loop` for TDD verification or deployment polling, cancel it when the work is done.
 
 ### 9.8 `cleanupPeriodDays` retention + stable TaskList ordering (v2.1.117, v2.1.119)
 
 Two settings-layer updates that affect how task data ages:
 
-**`cleanupPeriodDays` now sweeps tasks and shell-snapshots too** (v2.1.117). The setting in `~/.claude/settings.json` controls how long Claude Code keeps local session artifacts before pruning them. It used to cover conversations only, so a long-running install could accumulate megabytes of dead `.claude/tasks/` metadata and shell snapshots that never got cleaned up. Now the same window applies to all three.
+**`cleanupPeriodDays` now sweeps tasks and shell-snapshots too** (v2.1.117). The setting in `~/.claude/settings.json` controls how long Claude Code keeps local session artifacts before pruning them. It used to cover conversations only, so a long-running install could accumulate megabytes of dead `~/.claude/tasks/` metadata and shell snapshots that never got cleaned up. Now the same window applies to all three. In `~/.claude/settings.json`:
 
 ```json
-// ~/.claude/settings.json
 {
   "cleanupPeriodDays": 30
 }
 ```
 
-30 days is a reasonable default for most work. If you rely on re-opening old tasks across months, bump it higher.
+30 days is the default, and the minimum is 1. If you rely on re-opening old tasks across months, bump it higher. A lower value deletes old conversations of all your projects without a message. To go back to the default, delete the line.
 
-**`TaskList` returns stable order** (v2.1.119). `TaskList` previously returned tasks in arbitrary filesystem order — "first" could be anything. Now it's a stable, deterministic sequence. Matters if you have scripts or skills that iterate `TaskList` and expect consistent results across runs.
+**`TaskList` returns stable order** (v2.1.119). `TaskList` previously returned tasks in arbitrary filesystem order — "first" could be anything. Now the tasks are sorted by ID. Matters if you have scripts or skills that iterate `TaskList` and expect consistent results across runs.
 
 ### 9.9 `/goal`: work until a condition is met
 
 `/goal` (v2.1.139) sets a verifiable completion condition and Claude keeps working across turns until it's met -- a fast model checks after each turn and feeds its reasoning back if the condition fails. This is different from `/loop`, which reruns on a fixed *time interval* regardless of state.
 
 ```
-/goal all tests in your suite pass and the build is clean
+/goal all tests in <your project path> pass and the build is clean, or stop after 20 turns
 ```
 
 A live overlay shows elapsed time, turns, and token spend. `/goal` (no args) reports status; `/goal clear` cancels an unmet goal. Write conditions Claude can prove from the transcript (e.g., "`npm test` exits 0") and bound long ones ("or stop after 20 turns"). Works in interactive, `-p`, and Remote Control. Gotcha: it's unavailable when `disableAllHooks` or `allowManagedHooksOnly` is set, since it relies on an internal Stop hook.
@@ -205,6 +239,7 @@ Task pipelines, TDD, and quality gates on subagent output. You are managing comp
 - [ ] All tests pass using your project's test framework
 - [ ] You understand cross-session persistence with `CLAUDE_CODE_TASK_LIST_ID`
 - [ ] SubagentStop hook verifies subagent completion
+- [ ] The hooks are on again after the TDD steps (`/hooks` lists them)
 - [ ] Tried `/loop` for a recurring task
-- [ ] Set an appropriate `cleanupPeriodDays` value in `~/.claude/settings.json`
+- [ ] Know what `cleanupPeriodDays` does (30 days is the default, so you do not need to set it)
 - [ ] Used `/goal` with a provable condition and know how it differs from `/loop`
