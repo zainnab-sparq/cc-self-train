@@ -64,7 +64,7 @@ npm view <package>
 
 If that returns 404, the package doesn't exist — ask Claude for the current equivalent and verify again. The commands below use packages confirmed real at the time of writing (`@modelcontextprotocol/server-filesystem` is Anthropic-published; `mcp-fetch-server` is community-maintained). Treat community packages with the same scrutiny you'd give any npm dependency. See SAFETY-AND-TRUST.md §2 on hallucinated packages.
 
-**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions.
+**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions. The filesystem server needs Node.js 24 or later. Check with `node --version`.
 
 ### 6.2 Add an MCP Server Relevant to Your Stack
 

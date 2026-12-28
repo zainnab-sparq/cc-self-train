@@ -68,7 +68,7 @@ npm view <package>
 
 If that returns 404, the package doesn't exist — ask Claude for the current equivalent and verify again. The commands below use packages confirmed real at the time of writing (`@modelcontextprotocol/server-filesystem` is Anthropic-published; `mcp-sqlite` is community-maintained). Treat community packages with the same scrutiny you'd give any npm dependency. See SAFETY-AND-TRUST.md §2 on hallucinated packages.
 
-**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions.
+**Keep the versions.** `npx -y` downloads and runs a package with your user rights and asks nothing. The version pin covers only that package, not its dependencies, and it does not mean that somebody reviewed the code. Skip the step if you are not sure. If Claude writes `.mcp.json`, make sure that it keeps the versions. The filesystem server needs Node.js 24 or later. Check with `node --version`.
 
 ### 6.2 Add a SQLite MCP Server
 
@@ -78,7 +78,7 @@ If that returns 404, the package doesn't exist — ask Claude for the current eq
 
 You will use SQLite to store analysis results, coverage history, and trend data. Add the SQLite MCP server.
 
-Run each `claude mcp add` command in a terminal, in the course root (the folder where you start Claude), not inside Claude and not in another folder: a local server belongs to the project where you ran the command. The shell replaces `$PWD` with the absolute path of that folder. Start a new Claude Code session after you add a server.
+Run each `claude mcp add` command in a terminal, in the course root (the folder where you start Claude), not inside Claude and not in another folder: a local server belongs to the project where you ran the command. The shell replaces `$PWD` with the absolute path of that folder. In Windows `cmd.exe`, use PowerShell instead, or type the full path in place of `$PWD`. Start a new Claude Code session after you add a server.
 
 ```
 claude mcp add --transport stdio sentinel-db -- npx -y mcp-sqlite@1.0.9 "$PWD/workspace/sentinel/sentinel.db"
@@ -102,7 +102,7 @@ On Windows:
 claude mcp add --transport stdio sentinel-fs -- cmd /c npx -y @modelcontextprotocol/server-filesystem@2.4.3 "$PWD/workspace/sentinel"
 ```
 
-**STOP -- What you just did:** You added two MCP servers using `claude mcp add`. Each server runs as a separate process that Claude communicates with through the Model Context Protocol. The SQLite server gives Claude direct database access, and the filesystem server gives it structured file operations. Notice that `claude mcp add` registered these servers locally -- they are stored in your user config, not in the project yet. You will fix that in Step 6.
+**STOP -- What you just did:** You added two MCP servers using `claude mcp add`. Each server runs as a separate process that Claude communicates with through the Model Context Protocol. The SQLite server gives Claude direct database access, and the filesystem server gives it structured file operations. Notice that `claude mcp add` registered these servers locally -- they are stored in local scope (your `~/.claude.json`, under this project's path), not in the project yet. You will fix that in Step 6.
 
 **Engineering value:**
 - *Entry-level:* MCP servers are like USB ports for Claude — they let you plug in new capabilities without changing Claude itself.
