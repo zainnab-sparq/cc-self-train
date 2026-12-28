@@ -160,7 +160,7 @@ While it runs, start another:
 Use the content-agent to review all page content in workspace/canvas-site.
 ```
 
-Both agents work simultaneously. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a long Bash command to the background.)
+Both agents work simultaneously. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a running Bash command, or a subagent that Claude waits for, to the background.)
 
 **Resuming:** After an agent completes, continue its work by asking a follow-up:
 

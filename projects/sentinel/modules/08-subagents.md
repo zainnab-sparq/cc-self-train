@@ -138,7 +138,7 @@ Try something like:
 In parallel, use separate subagents to analyze workspace/sentinel/src/scanner/, workspace/sentinel/src/rules/, and workspace/sentinel/src/reporters/ for code quality. Run them in the background so I can keep working.
 ```
 
-Subagents start in the background by default, so you can keep typing. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a long Bash command to the background.)
+Subagents start in the background by default, so you can keep typing. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a running Bash command, or a subagent that Claude waits for, to the background.)
 
 **STOP -- What you just did:** You ran three subagents in parallel, each analyzing a different directory simultaneously. This is the key advantage of subagents for large codebases -- instead of analyzing directories one by one, you fan out the work. Background mode lets you continue working in your main conversation while agents crunch away. You will use this pattern whenever you have independent tasks that can run concurrently.
 

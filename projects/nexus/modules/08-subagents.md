@@ -137,7 +137,7 @@ In parallel, have the router-agent analyze route performance in workspace/nexus-
 **Why this step:** Long-running analyses (like a full security audit) can block your workflow. Background execution lets you keep working while the agent runs. You will use this pattern whenever an agent's work is not blocking your next step.
 <!-- /guide-only -->
 
-Subagents start in the background by default. You can continue working, and Claude tells you the result when the agent finishes. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a long Bash command to the background.)
+Subagents start in the background by default. You can continue working, and Claude tells you the result when the agent finishes. If an agent needs permission, the prompt appears in your main session and names the agent. Use `/tasks` to see running background tasks: select one and press `x` to stop it. To stop all background subagents, press `Ctrl+X Ctrl+K` twice within 3 seconds. (`Ctrl+B` moves a running Bash command, or a subagent that Claude waits for, to the background.)
 
 ```
 Run the security-agent in the background to audit all code in workspace/nexus-gateway. I'll keep working on the rate limiter.

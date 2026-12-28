@@ -117,7 +117,7 @@ cd workspace/canvas-dark && CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIS
 cd workspace/canvas-blog && CLAUDE_CODE_ENABLE_TODO_TOOLS=1 CLAUDE_CODE_TASK_LIST_ID=canvas-parallel claude
 ```
 
-Current models have the task tools only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Set both variables in both terminals. In PowerShell, set each variable first, for example `$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"`, and then run `claude`.
+Models newer than Opus 4.7, Sonnet 4.6 and Haiku 4.5 have the task tools only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`. Set both variables in both terminals. In PowerShell, set each variable first, for example `$env:CLAUDE_CODE_ENABLE_TODO_TOOLS = "1"`, and then run `claude`.
 
 In Terminal 1, tell Claude to create tasks for the rest of dark mode -- design tokens, implement the toggle, persist the preference, test transitions -- with dependencies between them. In Terminal 2, do the same for the blog engine -- markdown parser, post renderer, index page, tag filtering.
 
